@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15U W47 CP vs WAT Yield 分析</title>
+<style>section{padding:128px;background:#f3f1ec;color:#1b2433;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",Inter,sans-serif;display:flex;flex-direction:column;gap:32px}
+section.dark{background:#16202e;color:#eef0f3}
+h1{font-size:96px;line-height:1.2;margin:0;font-weight:700}
+h2{font-size:64px;line-height:1.15;margin:0;font-weight:700}
+h3{font-size:38px;margin:0;font-weight:700}
+p,li{font-size:34px;line-height:1.5;margin:0}
+ul{margin:0;padding-left:44px;display:flex;flex-direction:column;gap:20px}
+.sub{font-size:36px;color:#9fb0c6}
+.acc{color:#e07a1f}
+.row{display:flex;gap:32px}
+.card{flex:1;background:#fff;border-radius:16px;padding:40px;display:flex;flex-direction:column;gap:16px;border-top:8px solid #2f6fb0}
+.card.o{border-top-color:#e07a1f}
+.big{font-size:112px;font-weight:700;line-height:1.1;color:#e07a1f}
+.lbl{font-size:28px;color:#6b7482}
+.call{background:#fde9d3;border-radius:16px;padding:32px 40px}
+table{width:100%;border-collapse:collapse;font-size:30px}
+th{background:#16202e;color:#eef0f3;padding:14px 18px;text-align:right;font-weight:600}
+td{padding:14px 18px;text-align:right;border-bottom:1px solid #d6d2c8}
+th:first-child,td:first-child{text-align:left}
+.hl{background:#fde9d3;font-weight:700}
+.note{font-size:28px;color:#6b7482}
+.col{flex:1;display:flex;flex-direction:column;gap:24px}
+
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden}
+#deck{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden}
+#deck section{position:absolute;inset:0;width:1920px;height:1080px;display:none}
+#deck section.on{display:flex}
+#hud{position:fixed;left:0;right:0;bottom:10px;display:flex;justify-content:center;align-items:center;gap:14px;font:14px/1 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#9fb0c6;opacity:.35;transition:opacity .2s}
+#hud:hover{opacity:1}
+#hud button{background:#1d2a3c;color:#eef0f3;border:1px solid #33445c;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+#hud button:focus-visible{outline:2px solid #e07a1f;outline-offset:2px}
+@media print{@page{size:1920px 1080px;margin:0}html,body{height:auto;overflow:visible;background:none}
+#deck{position:static;transform:none!important;width:1920px;height:auto}
+#deck section{display:flex;position:relative;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}#hud{display:none}}
+</style></head><body>
+<div id="deck">
+<section id="cover" class="dark" style="justify-content:center">
+<p class="sub">LLD 15U ｜ WAT 與 CP 比對分析</p>
+<h1>W47 的 CP yield 為什麼比 WAT 好？</h1>
+<p><b class="acc">結論：</b>CP 沒有變好，是 WAT 的 lot 平均把被刷掉的 wafer 也算進去。</p>
+<p class="sub">資料：WAT_CP_Summary_20261126 ＋ DailyReport（至 2026-11-26）</p>
+</section>
+<section id="base">
+<h2>WAT 與 CP 的計算母體不同</h2>
+<div class="row">
+<div class="card"><h3>WAT Yield（lot）</h3><p>#1～#25 共 25 片 wafer 的簡單平均</p><p>含 WAT &lt;60% 被刷掉的 wafer</p></div>
+<div class="card o"><h3>CP Yield（lot）</h3><p>只計日報的進料片數（Input pcs）</p><p>被刷掉的 wafer 不會進 CP</p></div>
+</div>
+<div class="call"><p><b>證據：</b>RK33506 的 WAT &lt;60% 有 5 片，日報 Input 為 20（25 − 5）。72 個有 &lt;60% wafer 的 lot，進 CP 片數無一超過「25 − &lt;60% 片數」。</p></div>
+</section>
+<section id="w47">
+<h2>W47 有 10 片 wafer 沒進 CP</h2>
+<div class="row">
+<div class="card o"><p class="big">50 → 40</p><p class="lbl">wafer 片數（WAT 25 片 × 2 lot → 日報 Input）</p></div>
+<div class="card o"><p class="big">9 片</p><p class="lbl">WAT &lt;60%（良率 0～55%）</p></div>
+<div class="card o"><p class="big">79.5 vs 89.8</p><p class="lbl">WAT 全 25 片 vs CP 初測（%）</p></div>
+</div>
+<table><tr><th>Lot</th><th>WAT</th><th>&lt;60% 片（slot）</th><th>進 CP</th><th>WAT 扣除後</th><th>CP 初測</th></tr>
+<tr><td>RK33506</td><td>75.80</td><td>5（#2 #5 #16 #21 #24）</td><td>20</td><td>88.25</td><td>88.64</td></tr>
+<tr><td>RK33510</td><td>83.20</td><td>4（#2 #5 #8 #16）</td><td>20</td><td>92.86</td><td>90.88</td></tr></table>
+<p class="note">RK33510 多拿掉 1 片，原因不明。週別以 CP Test Date 的週一到週日計算。</p>
+</section>
+<section id="match">
+<h2>對到同批 wafer 後，WAT 仍高於 CP</h2>
+<table><tr><th>週</th><th>lots</th><th>進 CP／總片</th><th>WAT 全部</th><th>WAT ≥60%</th><th>WAT 進 CP 估計</th><th>CP 初測</th><th>WAT−CP</th></tr>
+<tr><td>W46</td><td>8</td><td>193／200</td><td>91.85</td><td>93.27</td><td>93.65</td><td>89.88</td><td>+3.77</td></tr>
+<tr><td class="hl">W47</td><td class="hl">2</td><td class="hl">40／50</td><td class="hl">79.50</td><td class="hl">90.55</td><td class="hl">91.00</td><td class="hl">89.76</td><td class="hl">+1.24</td></tr>
+<tr><td>W48</td><td>5</td><td>108／124</td><td>83.82</td><td>89.72</td><td>90.52</td><td>86.22</td><td>+4.30</td></tr></table>
+<div class="call"><p>WAT 比 CP 高是常態：全部 lot 平均約 <b>+2.9 pt</b>。W47 的 CP 與 W46 相近，並沒有變好。</p></div>
+<p class="note">「WAT 進 CP 估計」假設額外被拿掉的片也是 WAT 最低的幾片；W47 的區間為 90.55～91.00。</p>
+</section>
+<section id="cpfail">
+<h2>CP fail item：IR0 是 W47 損失增加的主因</h2>
+<table><tr><th>測項</th><th>基準 W20–45</th><th>W47</th><th>W47−基準</th><th>W48</th><th>W48−基準</th></tr>
+<tr><td class="hl">IR0</td><td class="hl">3.66%</td><td class="hl">5.90%</td><td class="hl">+2.24</td><td class="hl">5.88%</td><td class="hl">+2.22</td></tr>
+<tr><td>VZ0</td><td>1.96%</td><td>2.32%</td><td>+0.37</td><td>2.41%</td><td>+0.45</td></tr>
+<tr><td>DIR0</td><td>1.76%</td><td>1.67%</td><td>−0.09</td><td>5.03%</td><td>+3.27</td></tr>
+<tr><td>VF0</td><td>0.84%</td><td>0.06%</td><td>−0.79</td><td>0.16%</td><td>−0.68</td></tr>
+<tr><td>AEC-Q</td><td>0.47%</td><td>0.38%</td><td>−0.09</td><td>1.30%</td><td>+0.83</td></tr>
+<tr><td class="hl">全部 CP bin 合計</td><td class="hl">8.38%</td><td class="hl">10.24%</td><td class="hl">+1.86</td><td class="hl">13.76%</td><td class="hl">+5.38</td></tr></table>
+<p class="note">fail rate ＝ bin fail 顆數 ÷ Total in 顆數（加權）。W48 則是 IR0 加 DIR0 同時上升。</p>
+</section>
+<section id="watfail">
+<h2>WAT 參數：漏電偏高、BV 偏低</h2>
+<div class="row">
+<div class="card o"><h3>IR(18V)</h3><p class="big">24,021</p><p class="lbl">W47 平均；基準中位數 18,821，p90 為 22,847</p></div>
+<div class="card o"><h3>BVR(5mA)</h3><p class="big">19.56</p><p class="lbl">W47 平均；基準中位數 19.82，p10 為 19.72</p></div>
+<div class="card"><h3>Vf(50mA / 260mA)</h3><p class="big" style="color:#2f6fb0">無變化</p><p class="lbl">W47 0.236 / 0.282；基準 0.242 / 0.287</p></div>
+</div>
+<div class="call"><p>漏電偏高、BV 偏低，同時出現在 WAT 被刷掉的 wafer 與 CP 的 IR0、VZ0。lot 層級 WAT 良率與 CP IR0 的相關係數為 <b>−0.61</b>。</p></div>
+<p class="note">WAT 檔只有每片 yield，沒有逐項 pass/fail；參數為 lot 平均，含被刷掉的 wafer。</p>
+</section>
+<section id="wrap" class="dark">
+<h2>結論與建議</h2>
+<div class="row">
+<div class="col"><h3 class="acc">結論</h3><ul>
+<li>CP 沒有變好：W47 初測 89.76，與 W46 相近，fail 比基準多 1.86 pt</li>
+<li>WAT 79.50 被 9 片 &lt;60% 的 wafer 拉低，這些片沒進 CP</li>
+<li>對齊 wafer 後 WAT 仍高於 CP 約 1.2 pt（常態 +2.9 pt）</li></ul></div>
+<div class="col"><h3 class="acc">建議與待確認</h3><ul>
+<li>比較 WAT 與 CP 時，改用 WAT ≥60% 或進 CP 的片</li>
+<li>追 &lt;60% 比例：2026 平均 0.9%，W47 為 18%、W48 為 9.7%；查 IR 漏電與 BV 偏低</li>
+<li>待確認：68 個 lot 額外被拿掉片的原因；日報無每片 CP 結果；W47 僅 2 個 lot</li></ul></div>
+</div>
+</section>
+</div>
+<div id="hud"><button id="prev" aria-label="上一頁">◀ 上一頁</button><span id="cnt"></span><button id="next" aria-label="下一頁">下一頁 ▶</button><button id="fs">全螢幕 (F)</button><span>方向鍵／空白鍵換頁；Ctrl+P 可列印成 PDF</span></div>
+<script>
+const S=[...document.querySelectorAll('#deck section')],D=document.getElementById('deck'),C=document.getElementById('cnt');let i=0;
+function fit(){D.style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/1920,innerHeight/1080)+')'}
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));C.textContent=(i+1)+' / '+S.length;try{history.replaceState(null,'','#'+(i+1))}catch(e){}}
+document.getElementById('prev').onclick=()=>go(i-1);document.getElementById('next').onclick=()=>go(i+1);
+document.getElementById('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{const k=e.key;if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)){e.preventDefault();go(i+1)}else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){e.preventDefault();go(i-1)}else if(k==='Home')go(0);else if(k==='End')go(S.length-1);else if(k==='f'||k==='F')document.getElementById('fs').click()});
+let x0=null;addEventListener('touchstart',e=>x0=e.touches[0].clientX);addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)go(i+(d<0?1:-1));x0=null});
+D.addEventListener('click',e=>{if(!e.target.closest('a'))go(i+1)});
+addEventListener('resize',fit);fit();go((parseInt(location.hash.slice(1))||1)-1);
+</script></body></html>
