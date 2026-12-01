@@ -45,6 +45,10 @@ svg text{fill:var(--mute);font-size:11px}
 .cbar.y{background:var(--box)}
 .scr{max-height:380px;overflow:auto}
 .kv{color:var(--mute);margin:0 0 10px}
+.lmg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:10px}
+.lmc{min-width:0}
+.lmc svg{display:block;width:100%;height:auto}
+.lmcap{font-size:12px;color:var(--mute);text-align:center;margin-top:2px;font-variant-numeric:tabular-nums}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:6px;display:none;max-width:90%;z-index:20}
 .btn{font:inherit;background:var(--acc);color:var(--panel);border:0;border-radius:4px;padding:5px 12px;cursor:pointer}
 .btn:hover{opacity:.9}
@@ -211,6 +215,12 @@ main.wide{max-width:1480px}
   <p class="note">良率 = Bin1 die 數 ÷ 該片 wafer 全部 die 數，由低到高排列。點選任一片 wafer 看各測項 failure rate。</p>
  </div>
  <div class="panel" id="wd" hidden></div>
+ <div class="panel" id="lm" hidden>
+  <h2 style="font-size:16px;margin:0 0 8px">整批 Lot Wafer Heatmap（5 × 5）</h2>
+  <div class="ctl"><label>Lot <select id="lml"></select></label><label>測項 <select id="lmt" style="max-width:340px"></select></label><label>顯示 <select id="lmm"><option value="val">數值色階</option><option value="pf">Pass / Fail</option></select></label><label><input type="checkbox" id="lmf"> Y 軸反向</label><button class="btn" id="lmpng">匯出 PNG</button></div>
+  <div class="lmg" id="lmg"></div>
+  <p class="note" id="lmleg"></p>
+ </div>
 </div>
 </div>
 <div id="radial" hidden>
@@ -420,6 +430,7 @@ function wafers(){
   $('wsum').textContent=`共 ${WL.length} 片 wafer，整體良率 ${(tp/tn*100).toFixed(2)}%（最低 ${WL[0].w}：${WL[0].y.toFixed(2)}%，最高 ${WL[WL.length-1].w}：${WL[WL.length-1].y.toFixed(2)}%）`;
   $('wt').tBodies[0].innerHTML=WL.map((o,i)=>`<tr data-w="${o.w}" class="${selW===o.w?'sel':''}"><td class="l">${i+1}</td><td class="l">${o.w}</td><td>${o.n}</td><td>${o.p}</td><td>${o.n-o.p}</td><td>${o.y.toFixed(2)}<span class="cbar y" style="width:${o.y*0.8}px"></span></td></tr>`).join('');
   $('wd').hidden=true;selW=null;
+  lmInit();
 }
 function wtests(o){
   const R=[];
@@ -487,18 +498,112 @@ function hm(){
   if(hmMode==='val'){
     s+=`<defs><linearGradient id="lg">${[0,.33,.67,1].map(f=>`<stop offset="${f}" stop-color="${ramp(f)}"/>`).join('')}</linearGradient></defs><rect x="${M}" y="${ly}" width="200" height="10" fill="url(#lg)"/><text x="${M}" y="${ly+22}">${fmt(lo)}</text><text x="${M+200}" y="${ly+22}" text-anchor="end">${fmt(hi)}</text><text x="${M+210}" y="${ly+9}">色階取 2%~98% 分位；黑框 = 超出 spec</text>`;
   } else s+=`<rect x="${M}" y="${ly}" width="10" height="10" fill="var(--box)"/><text x="${M+14}" y="${ly+9}">Pass</text><rect x="${M+60}" y="${ly}" width="10" height="10" fill="var(--bad)"/><text x="${M+74}" y="${ly+9}">Fail</text><rect x="${M+120}" y="${ly}" width="10" height="10" fill="var(--line)"/><text x="${M+134}" y="${ly+9}">未測</text>`;
-  box.innerHTML=`<h3 style="font-size:15px;margin:0 0 4px">Heatmap：${t.name} — ${selW}</h3><p class="kv">Spec ${fmt(t.lo)} ~ ${fmt(t.hi)}；測試 ${vs.length} 顆，超出 spec ${nf} 顆</p><div class="ctl"><label>顯示 <select id="hmm"><option value="val"${hmMode==='val'?' selected':''}>數值色階</option><option value="pf"${hmMode==='pf'?' selected':''}>Pass / Fail</option></select></label><label><input type="checkbox" id="hmf"${hmFlip?' checked':''}> Y 軸反向</label><label><input type="checkbox" id="hmv"${hmVal?' checked':''}> 顯示數值</label><label><input type="checkbox" id="hms"${hmSite?' checked':''}> 顯示 Site#</label></div><div class="tw"><svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W,420)}px" role="img" aria-label="${t.name} die map">${s}</svg></div>`;
+  box.innerHTML=`<h3 style="font-size:15px;margin:0 0 4px">Heatmap：${t.name} — ${selW}</h3><p class="kv">Spec ${fmt(t.lo)} ~ ${fmt(t.hi)}；測試 ${vs.length} 顆，超出 spec ${nf} 顆</p><div class="ctl"><label>顯示 <select id="hmm"><option value="val"${hmMode==='val'?' selected':''}>數值色階</option><option value="pf"${hmMode==='pf'?' selected':''}>Pass / Fail</option></select></label><label><input type="checkbox" id="hmf"${hmFlip?' checked':''}> Y 軸反向</label><label><input type="checkbox" id="hmv"${hmVal?' checked':''}> 顯示數值</label><label><input type="checkbox" id="hms"${hmSite?' checked':''}> 顯示 Site#</label><button class="btn" id="hmpng">匯出 PNG</button></div><div class="tw"><svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W,420)}px" role="img" aria-label="${t.name} die map">${s}</svg></div>`;
   $('hmm').onchange=e=>{hmMode=e.target.value;hm()};
   $('hmf').onchange=e=>{hmFlip=e.target.checked;hm()};
   $('hmv').onchange=e=>{hmVal=e.target.checked;hm()};
   $('hms').onchange=e=>{hmSite=e.target.checked;hm()};
+  $('hmpng').onclick=()=>{const sv=box.querySelector('svg');pngFrom(sv.innerHTML,sv.viewBox.baseVal.width,sv.viewBox.baseVal.height,`Heatmap：${t.name} — ${selW}`,`heatmap_${selW}_${t.name}.png`)};
 }
 $('wd').addEventListener('click',e=>{
   const tr=e.target.closest('tr[data-ti]'); if(!tr) return;
   selT=+tr.dataset.ti;
+  if(selW){const wo=WL.find(x=>x.w===selW);if(wo)$('lml').value=wo.lot}
+  $('lmt').value=selT;lmDraw();
   $('wd').querySelectorAll('tr[data-ti]').forEach(r=>r.classList.toggle('sel',r===tr));
   hm(); $('hm').scrollIntoView({behavior:'smooth',block:'nearest'});
 });
+
+/* ---------- PNG export ---------- */
+const PF='"Segoe UI","Noto Sans TC","PingFang TC",system-ui,sans-serif';
+const xesc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function rv(s){const cs=getComputedStyle(document.documentElement);return s.replace(/var\((--[\w-]+)\)/g,(m,n)=>cs.getPropertyValue(n).trim()||'#888')}
+async function savePng(blob,name){
+  name=name.replace(/[\\/:*?"<>|]/g,'_');
+  const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;
+  if(dl){try{await dl.save({filename:name,data:await blob.arrayBuffer()});toast('已匯出 '+name)}catch(e){if(!e||e.code!=='declined')toast('匯出失敗：'+((e&&e.message)||e))}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('已改用瀏覽器下載 '+name);
+}
+async function pngFrom(inner,w,h,title,name){
+  try{
+    const T=30,S=2;
+    const svg=rv(`<svg xmlns="http://www.w3.org/2000/svg" width="${w*S}" height="${(h+T)*S}" viewBox="0 0 ${w} ${h+T}"><style>text{fill:var(--mute);font-size:11px;font-family:${PF}}</style><rect width="100%" height="100%" fill="var(--panel)"/><text x="10" y="20" style="fill:var(--ink);font-size:14px;font-weight:700">${xesc(title)}</text><g transform="translate(0,${T})">${inner}</g></svg>`);
+    const img=new Image();
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('SVG 轉圖失敗'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+    const cv=document.createElement('canvas');cv.width=w*S;cv.height=(h+T)*S;cv.getContext('2d').drawImage(img,0,0);
+    await savePng(await new Promise(r=>cv.toBlob(r,'image/png')),name);
+  }catch(e){toast('PNG 匯出失敗：'+((e&&e.message)||e))}
+}
+async function lmPng(){
+  const C=lmC;if(!C||!C.cells.length){toast('沒有可匯出的 heatmap');return}
+  try{
+    const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim()||'#888';
+    const cw=240,gap=14,u=cw/C.W,mh=C.H*u,capH=22,top=44,legH=60,Wt=5*cw+6*gap,Ht=top+C.rows*(mh+capH+gap)+legH,S=2;
+    const cv=document.createElement('canvas');cv.width=Wt*S;cv.height=Ht*S;
+    const x=cv.getContext('2d');x.scale(S,S);
+    x.fillStyle=g('--panel');x.fillRect(0,0,Wt,Ht);
+    x.fillStyle=g('--ink');x.font='700 15px '+PF;x.textAlign='left';
+    x.fillText(`${C.lot} · ${C.tn} · ${C.mode==='pf'?'Pass / Fail':'數值色階'}`,gap,26);
+    const col={},res=f=>col[f]||(col[f]=rv(f));
+    for(const c of C.cells){
+      const r=Math.floor((c.k-1)/5),cc=(c.k-1)%5,x0=gap+cc*(cw+gap),y0=top+r*(mh+capH+gap);
+      for(let j=0;j<c.pp.length;j+=3){x.fillStyle=res(c.pp[j+2]);x.fillRect(x0+c.pp[j]*u,y0+c.pp[j+1]*u,u*.92,u*.92)}
+      x.fillStyle=g('--mute');x.font='12px '+PF;x.textAlign='center';x.fillText(c.cap,x0+cw/2,y0+mh+15);
+    }
+    x.textAlign='left';x.font='12px '+PF;const ly=Ht-legH+18;
+    if(C.mode==='pf'){[['--box','Pass'],['--bad','Fail'],['--line','未測']].forEach(([v,l],i)=>{x.fillStyle=g(v);x.fillRect(gap+i*80,ly-9,12,12);x.fillStyle=g('--mute');x.fillText(l,gap+i*80+17,ly+1)})}
+    else{
+      const gr=x.createLinearGradient(gap,0,gap+200,0);[0,.33,.67,1].forEach(f=>gr.addColorStop(f,ramp(f)));
+      x.fillStyle=gr;x.fillRect(gap,ly-9,200,12);x.fillStyle=g('--mute');
+      x.fillText(fmt(C.lo),gap,ly+16);x.textAlign='right';x.fillText(fmt(C.hi),gap+200,ly+16);x.textAlign='left';
+      x.fillText('整個 lot 共用色階（2%~98% 分位）；灰色 = 未測',gap+216,ly+1);
+    }
+    await savePng(await new Promise(r=>cv.toBlob(r,'image/png')),`lot_${C.lot}_${C.tn}.png`);
+  }catch(e){toast('PNG 匯出失敗：'+((e&&e.message)||e))}
+}
+
+/* ---------- lot 5x5 wafer matrix ---------- */
+let lmC=null;
+function lmInit(){
+  const lots=[...new Set(WL.map(o=>o.lot))].sort();
+  $('lml').innerHTML=lots.map(l=>`<option>${l}</option>`).join('');
+  let best=0,bf=-1;
+  D.tests.forEach((t,i)=>{const hl=t.lo===t.lo,hh=t.hi===t.hi;if(!hl&&!hh)return;let f=0;for(const v of t.vals)if(v===v&&((hl&&v<t.lo)||(hh&&v>t.hi)))f++;if(f>bf){bf=f;best=i}});
+  $('lmt').innerHTML=D.tests.map((t,i)=>`<option value="${i}">${t.name}</option>`).join('');
+  $('lmt').value=best;
+  $('lm').hidden=false;lmDraw();
+}
+function lmDraw(){
+  const lot=$('lml').value,t=D.tests[+$('lmt').value],mode=$('lmm').value,flip=$('lmf').checked;
+  const ws=WL.filter(o=>o.lot===lot);
+  if(!ws.length||!t){$('lmg').innerHTML='';return}
+  const hl=t.lo===t.lo,hh=t.hi===t.hi;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const vs=[];
+  for(const o of ws)for(const i of o.idx){const x=D.x[i],y=D.y[i];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;const v=t.vals[i];if(v===v)vs.push(v)}
+  if(!vs.length){$('lmg').innerHTML='<p class="kv">此測項在這個 lot 沒有量測值。</p>';$('lmleg').innerHTML='';return}
+  vs.sort((a,b)=>a-b);
+  const lo=q(vs,.02),hi=q(vs,.98),span=(hi-lo)||1,W=x1-x0+1,H=y1-y0+1;
+  const slot={};let mx=25;const rest=[];
+  for(const o of ws){const m=/-(\d+)$/.exec(o.w),k=m?+m[1]:0;if(k>0&&!slot[k]){slot[k]=o;mx=Math.max(mx,k)}else rest.push(o)}
+  for(const o of rest)slot[++mx]=o;
+  const rows=Math.ceil(mx/5);let h='';lmC={lot,tn:t.name,mode,W,H,rows,lo,hi,cells:[]};
+  for(let k=1;k<=rows*5;k++){
+    const o=slot[k];if(!o){h+='<div class="lmc"></div>';continue}
+    let s='',f=0;const pp=[];
+    for(const i of o.idx){
+      const v=t.vals[i],isF=v===v&&((hl&&v<t.lo)||(hh&&v>t.hi));if(isF)f++;
+      let fill='var(--line)';
+      if(v===v)fill=mode==='pf'?(isF?'var(--bad)':'var(--box)'):`rgb(${rampA((v-lo)/span)})`;
+      const px=D.x[i]-x0,py=flip?(y1-D.y[i]):(D.y[i]-y0);pp.push(px,py,fill);s+=`<rect x="${px}" y="${py}" width=".92" height=".92" fill="${fill}"/>`;
+    }
+    const cap='#'+String(k).padStart(2,'0')+(hl||hh?' · fail '+(f/o.n*100).toFixed(1)+'%':'');lmC.cells.push({k,pp,cap});
+    h+=`<div class="lmc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.w}">${s}</svg><div class="lmcap">${cap}</div></div>`;
+  }
+  $('lmg').innerHTML=h;
+  $('lmleg').innerHTML=(mode==='pf'?'藍 = Pass，紅 = Fail（超出 LSL / USL）':`${fmt(lo)} <span style="display:inline-block;width:180px;height:10px;vertical-align:middle;background:linear-gradient(90deg,${[0,.33,.67,1].map(ramp).join(',')})"></span> ${fmt(hi)}（整個 lot 共用色階，取 2%~98% 分位）`)+'；灰色 = 未測；空白格 = 該序號沒有 wafer。每格下方為 wafer 序號與 fail rate';
+}
+['lml','lmt','lmm','lmf'].forEach(i=>$(i).onchange=lmDraw);
+$('lmpng').onclick=lmPng;
 
 /* ---------- Excel export ---------- */
 function sheet(a){
