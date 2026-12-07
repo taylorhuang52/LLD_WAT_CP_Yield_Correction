@@ -111,6 +111,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Mi
 #p2 td:first-child,#p2 th:first-child{text-align:left;font-weight:600}
 #p2 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:7px;font-size:12px;line-height:1.5;z-index:9;display:none;white-space:nowrap}
 #p2 .note{font-size:12px;color:var(--mute);margin-top:8px}
+#p2 .split{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+@media (max-width:900px){ #p2 .split{grid-template-columns:1fr} }
+#p2 .boat{border-left:1px solid var(--line);padding-left:18px}
+@media (max-width:900px){ #p2 .boat{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:12px} }
+#p2 .boathd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#p2 .boathd select{font-size:12px;max-width:100%}
+#p2 .cass{border:2px solid var(--line80);border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:2px}
+#p2 .slot{display:flex;justify-content:space-between;align-items:center;height:24px;padding:0 9px;border-radius:3px;font-size:12px;font-variant-numeric:tabular-nums}
+#p2 .slot em{font-style:normal;opacity:.75;font-size:11px}
+#p2 .scale{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute)}
+#p2 .scale i{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#d1495b,#f7f1d5,#2b6cde)}
 
 </style>
 </head>
@@ -170,6 +181,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Mi
 
   <div class="card" id="chartCard" hidden>
     <div id="chartTitle" style="font-weight:600"></div>
+    <div class="split"><div class="main">
     <div id="chart"></div>
     <div class="legend">
       <span><i style="background:var(--meas)"></i>實測 wafer 的良率損失</span>
@@ -177,6 +189,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Mi
       <span><i style="background:var(--cum);height:3px;vertical-align:3px"></i>累計佔比</span>
     </div>
     <div class="note">良率損失 = 100% − 良率,每個片號對 lot 取平均(空白 wafer 以滑桿設定的良率代入);由大到小排序,折線為累計佔總損失的百分比。</div>
+    </div>
+    <aside class="boat">
+      <div class="boathd"><b>晶柱圖(Heatmap)</b>
+        <select id="heatOrder" title="由上而下的片號順序">
+          <option value="desc">上→下:25 → 1(晶柱常規)</option>
+          <option value="asc">上→下:1 → 25</option>
+        </select></div>
+      <div class="cass" id="cass"></div>
+      <div class="scale"><span id="scLo"></span><i></i><span id="scHi"></span></div>
+      <div class="note">顏色 = 含假設值的平均良率(此 Part no. 內相對 min~max,紅 → 藍 = 低 → 高)。</div>
+    </aside></div>
     <div class="tw"><table id="tbl2"></table></div>
   </div>
 </div>
@@ -668,6 +691,27 @@ function drawTable(A){
   $("tbl2").innerHTML = h + "</tbody>";
 }
 
+function heatColor(t){            // t:0..1 → 紅(低) → 米白 → 藍(高)
+  const lo=[209,73,91], mid=[247,241,213], hi=[43,108,222];
+  const [a,b,u] = t<0.5 ? [lo,mid,t*2] : [mid,hi,(t-0.5)*2];
+  const c = a.map((x,i)=>Math.round(x+(b[i]-x)*u));
+  const L = (0.299*c[0]+0.587*c[1]+0.114*c[2])/255;
+  return {bg:`rgb(${c})`, fg: L>0.58 ? "#1d2330" : "#fff"};
+}
+let lastA = null;
+function drawBoat(A){
+  lastA = A;
+  const bySlot = {}; A.res.forEach(r => bySlot[r.slot] = r);
+  const vals = A.res.map(r=>r.avgAll), mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx-mn) || 1;
+  const order = $("heatOrder").value === "asc" ? [...Array(SLOTS)].map((_,i)=>i+1) : [...Array(SLOTS)].map((_,i)=>SLOTS-i);
+  $("cass").innerHTML = order.map(s=>{
+    const r = bySlot[s], c = heatColor((r.avgAll-mn)/rng);
+    return `<div class="slot" style="background:${c.bg};color:${c.fg}" title="Wafer ${String(s).padStart(2,"0")}:含假設值平均 ${r.avgAll.toFixed(2)}%,實測 ${r.nMeas} 片 / 空白 ${r.nBlank} 片">`
+      + `<b>${String(s).padStart(2,"0")}</b><span>${r.avgAll.toFixed(2)}%</span><em>空白 ${r.nBlank}</em></div>`;
+  }).join("");
+  $("scLo").textContent = mn.toFixed(2)+"%"; $("scHi").textContent = mx.toFixed(2)+"%";
+}
+
 function update(){
   const part = $("part").value; if(!part) return;
   const assume = +$("blank").value; $("blankV").textContent = assume + "%";
@@ -676,13 +720,14 @@ function update(){
   $("chartCard").hidden = false;
   $("chartTitle").textContent = `Part no. ${part} — ${A.N} lots,空白 wafer 以 ${assume}% 計`;
   if(!A.N){ $("chart").innerHTML = '<div class="msg">此條件下沒有 lot</div>'; $("tbl2").innerHTML = ""; return; }
-  drawChart(A); drawTable(A);
+  drawChart(A); drawTable(A); drawBoat(A);
 }
 
 /* ---------- wiring ---------- */
 $("btnPick2").onclick = () => { $("fileInput2").value = ""; $("fileInput2").click(); };
 $("btnFromP1").onclick = loadFromSummary;
 $("fileInput2").onchange = e => loadFiles(e.target.files);
+$("heatOrder").onchange = () => lastA && drawBoat(lastA);
 $("part").onchange = update; $("blank").oninput = update; $("minW").oninput = update;
 const drop = $("drop2");
 ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("on"); }));
