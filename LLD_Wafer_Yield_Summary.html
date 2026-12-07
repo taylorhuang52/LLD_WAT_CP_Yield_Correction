@@ -3,54 +3,123 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wafer Yield Summary</title>
+<title>LLD Wafer Yield Summary</title>
 <style>
-  :root{
-    --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e3e6ec;
-    --acc:#1f6feb; --acc-ink:#fff; --warn:#b54708; --warn-bg:#fff4e5; --ok:#067647;
-    --hd:#eef1f6; --lo:#fdecea; --lo-ink:#b42318;
-  }
-  @media (prefers-color-scheme:dark){
-    :root{ --bg:#14171d; --card:#1c2029; --ink:#e8ebf1; --mute:#98a2b3; --line:#2d3340;
-      --acc:#4c8dff; --acc-ink:#0b1220; --warn:#fdb022; --warn-bg:#3a2a0d; --ok:#47cd89;
-      --hd:#242a36; --lo:#3b1d1a; --lo-ink:#f97066; }
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
-  .wrap{max-width:1500px;margin:0 auto;padding:20px 16px 48px}
-  h1{font-size:20px;margin:0 0 4px}
-  .sub{color:var(--mute);margin:0 0 16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
-  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-  button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
-  button:hover{border-color:var(--acc)}
-  button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  .stat{color:var(--mute)} .stat b{color:var(--ink)}
-  .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);margin-top:12px}
-  .drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
-  progress{width:220px;height:10px}
-  .warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
-  details{margin-top:10px} summary{cursor:pointer;color:var(--mute)}
-  .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
-  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
-  th,td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right}
-  th{background:var(--hd);position:sticky;top:0;cursor:pointer;user-select:none;z-index:2}
-  th:hover{color:var(--acc)}
-  td:nth-child(-n+4),th:nth-child(-n+4){text-align:left}
-  td:first-child,th:first-child{position:sticky;left:0;background:var(--card);font-weight:600;z-index:1}
-  th:first-child{background:var(--hd);z-index:3}
-  td.orange{background:#ffe3c2;color:#7a3e00}
-  td.pink{background:#ffc9d4;color:#8a1030}
-  td.dup{box-shadow:inset 0 -2px 0 var(--acc)}
-  td.empty{color:var(--mute)}
-  .legend{font-size:12px;color:var(--mute);margin-top:8px}
-  label.th{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
-  input[type=number]{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
-  .dl td,.dl th{text-align:left;position:static;cursor:default;font-weight:normal}
+:root{ --bg:#f5f6f8;
+    --card:#fff;
+    --ink:#1d2330;
+    --mute:#667085;
+    --line:#e3e6ec;
+    --acc:#1f6feb;
+    --acc-ink:#fff;
+    --warn:#b54708;
+    --warn-bg:#fff4e5;
+    --ok:#067647;
+    --hd:#eef1f6;
+    --lo:#fdecea;
+    --lo-ink:#b42318;
+    --grid:#e9ecf2;
+    --meas:#2b6cde;
+    --blank:#f0a53a;
+    --cum:#d92d4f;
+    --line80:#8a93a5; }
+@media (prefers-color-scheme:dark){ :root{ --bg:#14171d;
+    --card:#1c2029;
+    --ink:#e8ebf1;
+    --mute:#98a2b3;
+    --line:#2d3340;
+    --acc:#4c8dff;
+    --acc-ink:#0b1220;
+    --warn:#fdb022;
+    --warn-bg:#3a2a0d;
+    --ok:#47cd89;
+    --hd:#242a36;
+    --lo:#3b1d1a;
+    --lo-ink:#f97066;
+    --grid:#2a303c;
+    --meas:#5b94ff;
+    --blank:#f6b756;
+    --cum:#ff6b86;
+    --line80:#98a2b3; } }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:10px 16px 0;}
+.tabs button{border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--hd);color:var(--mute);padding:8px 18px;font:inherit;cursor:pointer;margin-bottom:-1px}
+.tabs button.on{background:var(--card);color:var(--ink);font-weight:600;border-color:var(--line);border-bottom:1px solid var(--card)}
+.page[hidden]{display:none}
+
+#p1 .wrap{max-width:1500px;margin:0 auto;padding:20px 16px 48px}
+#p1 h1{font-size:20px;margin:0 0 4px}
+#p1 .sub{color:var(--mute);margin:0 0 16px}
+#p1 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#p1 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#p1 button,#p1 .btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+#p1 button:hover{border-color:var(--acc)}
+#p1 button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+#p1 button:disabled{opacity:.45;cursor:not-allowed}
+#p1 .stat{color:var(--mute)} #p1 .stat b{color:var(--ink)}
+#p1 .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);margin-top:12px}
+#p1 .drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#p1 progress{width:220px;height:10px}
+#p1 .warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+#p1 details{margin-top:10px} #p1 summary{cursor:pointer;color:var(--mute)}
+#p1 .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+#p1 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#p1 th,#p1 td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right}
+#p1 th{background:var(--hd);position:sticky;top:0;cursor:pointer;user-select:none;z-index:2}
+#p1 th:hover{color:var(--acc)}
+#p1 td:nth-child(-n+4),#p1 th:nth-child(-n+4){text-align:left}
+#p1 td:first-child,#p1 th:first-child{position:sticky;left:0;background:var(--card);font-weight:600;z-index:1}
+#p1 th:first-child{background:var(--hd);z-index:3}
+#p1 td.orange{background:#ffe3c2;color:#7a3e00}
+#p1 td.pink{background:#ffc9d4;color:#8a1030}
+#p1 td.dup{box-shadow:inset 0 -2px 0 var(--acc)}
+#p1 td.empty{color:var(--mute)}
+#p1 .legend{font-size:12px;color:var(--mute);margin-top:8px}
+#p1 label.th{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+#p1 input[type=number]{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+#p1 .dl td,#p1 .dl th{text-align:left;position:static;cursor:default;font-weight:normal}
+
+
+#p2 .wrap{max-width:1300px;margin:0 auto;padding:20px 16px 48px}
+#p2 h1{font-size:20px;margin:0 0 4px}
+#p2 .sub{color:var(--mute);margin:0 0 16px}
+#p2 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#p2 .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#p2 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+#p2 button:hover{border-color:var(--acc)}
+#p2 button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+#p2 select,#p2 input[type=number]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+#p2 input[type=number]{width:64px}
+#p2 .stat{color:var(--mute)} #p2 .stat b{color:var(--ink)}
+#p2 .ctl{display:flex;align-items:center;gap:8px}
+#p2 .ctl .v{min-width:44px;font-weight:600;font-variant-numeric:tabular-nums}
+#p2 input[type=range]{width:200px;accent-color:var(--acc)}
+#p2 .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--mute);margin-top:12px}
+#p2 .drop.on{border-color:var(--acc)}
+#p2 .msg{margin-top:10px;font-size:13px;color:#b54708;background:#fff4e5;border-radius:8px;padding:8px 12px}
+  @media (prefers-color-scheme:dark){#p2 .msg{background:#3a2a0d;color:#fdb022}}
+#p2 svg{width:100%;height:auto;display:block}
+#p2 svg text{fill:var(--ink);font-size:12px;font-family:inherit}
+#p2 svg .mute{fill:var(--mute)}
+#p2 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 0}
+#p2 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#p2 .tw{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+#p2 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#p2 th,#p2 td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:right}
+#p2 th{background:var(--hd);position:sticky;top:0}
+#p2 td:first-child,#p2 th:first-child{text-align:left;font-weight:600}
+#p2 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:7px;font-size:12px;line-height:1.5;z-index:9;display:none;white-space:nowrap}
+#p2 .note{font-size:12px;color:var(--mute);margin-top:8px}
+
 </style>
 </head>
 <body>
+<div class="tabs" id="tabs">
+  <button class="on" data-t="p1">LLD_Wafer_Yield_Summary</button>
+  <button data-t="p2">Wafer Yield Pareto</button>
+</div>
+<section class="page" id="p1">
 <div class="wrap">
   <h1>Wafer Yield Summary</h1>
   <p class="sub">選擇 log 根目錄 → 掃描子目錄內所有 csv → 擷取每片 wafer 的 Pass% → 匯出 Excel(列 = Lot,欄 = Wafer 01~25)</p>
@@ -77,7 +146,46 @@
   </div>
 </div>
 
+</section>
+<section class="page" id="p2" hidden>
+<div class="wrap">
+  <h1>Wafer Yield Pareto</h1>
+  <p class="sub">匯入 Wafer Yield Summary 匯出的 Excel(可一次選多個檔)→ 選 Part no. → 以柏拉圖呈現各 Wafer ID(片號 01~25)的良率損失</p>
+
+  <div class="card">
+    <div class="bar">
+      <button class="pri" id="btnPick2">📂 匯入 Excel…</button>
+      <button id="btnFromP1" title="直接使用第1頁剛掃描的結果">⇄ 載入第1頁結果</button>
+      <input type="file" id="fileInput2" accept=".xlsx" multiple hidden>
+      <label class="ctl">Part no. <select id="part" disabled></select></label>
+      <label class="ctl">空白 wafer 假設良率
+        <input type="range" id="blank" min="0" max="80" step="1" value="60">
+        <span class="v" id="blankV">60%</span></label>
+      <label class="ctl">排除有效片數 &lt; <input type="number" id="minW" value="1" min="1" max="25"> 的 lot</label>
+    </div>
+    <div class="bar" style="margin-top:10px"><span class="stat" id="stat2">尚未匯入檔案</span></div>
+    <div class="drop" id="drop2">或將 .xlsx 檔拖曳到這裡</div>
+    <div id="msgs"></div>
+  </div>
+
+  <div class="card" id="chartCard" hidden>
+    <div id="chartTitle" style="font-weight:600"></div>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="background:var(--meas)"></i>實測 wafer 的良率損失</span>
+      <span><i style="background:var(--blank)"></i>空白 wafer(以假設良率計)的損失</span>
+      <span><i style="background:var(--cum);height:3px;vertical-align:3px"></i>累計佔比</span>
+    </div>
+    <div class="note">良率損失 = 100% − 良率,每個片號對 lot 取平均(空白 wafer 以滑桿設定的良率代入);由大到小排序,折線為累計佔總損失的百分比。</div>
+    <div class="tw"><table id="tbl2"></table></div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+</section>
 <script>
+(function(){
+
 "use strict";
 /* ---------- parsing ---------- */
 const HEAD_BYTES = 12288;   // header 在檔案前段,只讀開頭即可
@@ -126,6 +234,7 @@ let sortKey = "lot", sortDir = 1;
 let dupInfo = [];
 
 const $ = id => document.getElementById(id);
+window.getSummaryRows = () => rows;
 
 async function processFiles(fileList){
   const files = [...fileList].filter(f => /\.csv$/i.test(f.name));
@@ -359,6 +468,235 @@ $("btnExport").onclick = () => {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
 };
+
+})();
+</script>
+<script>
+(function(){
+
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SLOTS = 25;
+
+/* ---------- minimal xlsx reader (no library) ---------- */
+async function readZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = u8.length - 22;
+  while(e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if(e < 0) throw new Error("不是有效的 xlsx(zip)檔");
+  const n = dv.getUint16(e+10, true); let p = dv.getUint32(e+16, true);
+  const dec = new TextDecoder(), out = {};
+  for(let i=0;i<n;i++){
+    const method = dv.getUint16(p+10,true), csz = dv.getUint32(p+20,true);
+    const nl = dv.getUint16(p+28,true), xl = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true), lo = dv.getUint32(p+42,true);
+    const name = dec.decode(u8.subarray(p+46, p+46+nl));
+    p += 46 + nl + xl + cl;
+    if(!/^xl\/(worksheets\/sheet\d+\.xml|sharedStrings\.xml)$/.test(name)) continue;
+    const ds = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true);
+    let data = u8.subarray(ds, ds+csz);
+    if(method === 8){
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else if(method !== 0) throw new Error("不支援的壓縮方式 "+method);
+    out[name] = dec.decode(data);
+  }
+  return out;
+}
+const colIdx = ref => { let n=0; for(const ch of ref.replace(/\d+/g,"")) n = n*26 + ch.charCodeAt(0)-64; return n-1; };
+
+async function parseXlsx(buf){
+  const z = await readZip(buf);
+  const sheetName = Object.keys(z).filter(k=>k.includes("worksheets/")).sort()[0];
+  if(!sheetName) throw new Error("找不到工作表");
+  const dp = new DOMParser();
+  let sst = [];
+  if(z["xl/sharedStrings.xml"]){
+    const d = dp.parseFromString(z["xl/sharedStrings.xml"], "application/xml");
+    sst = [...d.getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t=>t.textContent).join(""));
+  }
+  const doc = dp.parseFromString(z[sheetName], "application/xml");
+  const rows = [];
+  for(const r of doc.getElementsByTagName("row")){
+    const arr = [];
+    for(const c of r.getElementsByTagName("c")){
+      const t = c.getAttribute("t"); let v = null;
+      if(t === "inlineStr") v = [...c.getElementsByTagName("t")].map(x=>x.textContent).join("");
+      else { const ve = c.getElementsByTagName("v")[0]; if(ve){ v = ve.textContent; if(t==="s") v = sst[+v]; else if(t!=="str") v = parseFloat(v); } }
+      arr[colIdx(c.getAttribute("r"))] = v;
+    }
+    rows.push(arr);
+  }
+  return rows;
+}
+
+/* ---------- data ---------- */
+const lots = new Map();     // key part|lot → {lot, part, end, wafers:{slot:yield}}
+let ignoredSlots = 0;
+
+function ingest(rows, fname){
+  const h = (rows[0]||[]).map(x => x==null ? "" : String(x).trim());
+  const iLot = h.findIndex(x=>/^lot/i.test(x)), iEnd = h.findIndex(x=>/test end/i.test(x)), iPart = h.findIndex(x=>/^part/i.test(x));
+  if(iLot<0 || iPart<0) throw new Error(fname+":找不到 Lot No. / Part no. 欄位(請用 Wafer Yield Summary 匯出的檔案)");
+  const slotCols = [];
+  h.forEach((x,i)=>{ if(/^\d+$/.test(x)) slotCols.push([i, parseInt(x,10)]); });
+  let cnt = 0;
+  for(const r of rows.slice(1)){
+    if(!r || r[iLot]==null || r[iPart]==null || r[iPart]==="") continue;
+    const rec = {lot:String(r[iLot]), part:String(r[iPart]), end: iEnd>=0 && r[iEnd]!=null ? String(r[iEnd]) : "", wafers:{}};
+    for(const [i,s] of slotCols){
+      const v = r[i];
+      if(typeof v !== "number" || isNaN(v)) continue;
+      if(s<1 || s>SLOTS){ ignoredSlots++; continue; }
+      rec.wafers[s] = v;
+    }
+    const key = rec.part+"|"+rec.lot, cur = lots.get(key);
+    if(!cur || rec.end > cur.end) lots.set(key, rec);     // 不同檔案內重複的 lot → 取較晚測試者
+    cnt++;
+  }
+  return cnt;
+}
+
+function afterLoad(msgs, ok, srcText){
+  $("msgs").innerHTML = msgs.map(m=>`<div class="msg">⚠ ${esc(m)}</div>`).join("");
+  if(!lots.size){ $("stat2").textContent = "沒有讀到資料"; $("chartCard").hidden = true; return; }
+  const parts = [...new Set([...lots.values()].map(l=>l.part))].sort();
+  const counts = {}; for(const l of lots.values()) counts[l.part] = (counts[l.part]||0)+1;
+  const prev = $("part").value;
+  $("part").innerHTML = parts.map(p=>`<option value="${esc(p)}">${esc(p)}(${counts[p]} lots)</option>`).join("");
+  if(parts.includes(prev)) $("part").value = prev;
+  $("part").disabled = false;
+  $("stat2").innerHTML = `${srcText} <b>${lots.size}</b> 個 lot、<b>${parts.length}</b> 種 Part no.` +
+    (ignoredSlots ? `(片號 &gt; ${SLOTS} 的 ${ignoredSlots} 筆資料已忽略)` : "");
+  update();
+}
+async function loadFiles(files){
+  const msgs = [];
+  lots.clear(); ignoredSlots = 0;
+  let ok = 0;
+  for(const f of files){
+    if(!/\.xlsx$/i.test(f.name)) continue;
+    try{ ingest(await parseXlsx(await f.arrayBuffer()), f.name); ok++; }
+    catch(e){ msgs.push(`${f.name}:${e.message}`); }
+  }
+  afterLoad(msgs, ok, `已讀 <b>${ok}</b> 個檔、`);
+}
+function loadFromSummary(){
+  const src = window.getSummaryRows ? window.getSummaryRows() : [];
+  if(!src.length){ $("stat2").textContent = "第1頁尚無資料,請先在第1頁選擇目錄"; return; }
+  lots.clear(); ignoredSlots = 0;
+  const p2 = n => String(n).padStart(2,"0");
+  for(const r of src){
+    const d = r.end;
+    const rec = {lot:r.lot, part:r.part || "(none)", wafers:{},
+      end:`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`};
+    for(const [k,v] of Object.entries(r.wafers)){ const s=+k; if(s>=1 && s<=SLOTS) rec.wafers[s]=v; else ignoredSlots++; }
+    lots.set(rec.part+"|"+rec.lot, rec);
+  }
+  afterLoad([], 0, "已載入第1頁結果:");
+}
+
+/* ---------- analysis ---------- */
+function analyze(part, assume, minW){
+  const L = [...lots.values()].filter(l => l.part === part && Object.keys(l.wafers).length >= minW);
+  const N = L.length;
+  const res = [];
+  for(let s=1; s<=SLOTS; s++){
+    let nMeas = 0, sumMeas = 0;
+    for(const l of L){ const v = l.wafers[s]; if(v!==undefined){ nMeas++; sumMeas += v; } }
+    const nBlank = N - nMeas;
+    const lossMeas = N ? (100*nMeas - sumMeas) / N : 0;           // 實測部分貢獻的平均損失(percentage points)
+    const lossBlank = N ? nBlank * (100-assume) / N : 0;
+    res.push({slot:s, N, nMeas, nBlank, avgMeas: nMeas ? sumMeas/nMeas : null,
+      avgAll: N ? (sumMeas + nBlank*assume)/N : null, lossMeas, lossBlank, loss: lossMeas+lossBlank});
+  }
+  res.sort((a,b)=> b.loss - a.loss || a.slot - b.slot);
+  const tot = res.reduce((a,r)=>a+r.loss,0); let c = 0;
+  for(const r of res){ c += r.loss; r.cum = tot ? c/tot*100 : 0; }
+  return {N, res, tot};
+}
+
+/* ---------- chart (SVG) ---------- */
+function drawChart(A){
+  const W=1100, H=420, m={l:56,r:56,t:16,b:44};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b, n=A.res.length, bw=iw/n;
+  const maxL = Math.max(...A.res.map(r=>r.loss), 1);
+  const yMax = Math.ceil(maxL/5)*5 || 5;
+  const yL = v => m.t + ih - v/yMax*ih, yR = v => m.t + ih - v/100*ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto chart">`;
+  const step = yMax<=10 ? 1 : yMax<=30 ? 5 : 10;
+  for(let v=0; v<=yMax; v+=step){
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${yL(v)}" y2="${yL(v)}" stroke="var(--grid)"/>`;
+    s += `<text class="mute" x="${m.l-8}" y="${yL(v)+4}" text-anchor="end">${v}%</text>`;
+  }
+  for(let v=0; v<=100; v+=20) s += `<text class="mute" x="${W-m.r+8}" y="${yR(v)+4}">${v}%</text>`;
+  s += `<line x1="${m.l}" x2="${W-m.r}" y1="${yR(80)}" y2="${yR(80)}" stroke="var(--line80)" stroke-dasharray="4 4"/>`;
+  s += `<text class="mute" x="${W-m.r-4}" y="${yR(80)-4}" text-anchor="end">80%</text>`;
+  s += `<text class="mute" transform="translate(14 ${m.t+ih/2}) rotate(-90)" text-anchor="middle">平均良率損失 (%)</text>`;
+  s += `<text class="mute" transform="translate(${W-10} ${m.t+ih/2}) rotate(90)" text-anchor="middle">累計佔比 (%)</text>`;
+  A.res.forEach((r,i)=>{
+    const x = m.l + i*bw + bw*0.15, w = bw*0.7;
+    const hM = r.lossMeas/yMax*ih, hB = r.lossBlank/yMax*ih;
+    s += `<g data-i="${i}">`
+       + `<rect x="${x}" y="${m.t}" width="${w}" height="${ih}" fill="transparent"/>`
+       + `<rect x="${x}" y="${m.t+ih-hM}" width="${w}" height="${hM}" fill="var(--meas)" rx="2"/>`
+       + (hB>0 ? `<rect x="${x}" y="${m.t+ih-hM-hB}" width="${w}" height="${hB}" fill="var(--blank)" rx="2"/>` : "")
+       + `<text x="${x+w/2}" y="${m.t+ih-hM-hB-5}" text-anchor="middle" style="font-size:11px">${r.loss.toFixed(1)}</text>`
+       + `<text class="mute" x="${x+w/2}" y="${H-m.b+18}" text-anchor="middle">${String(r.slot).padStart(2,"0")}</text></g>`;
+  });
+  const pts = A.res.map((r,i)=>[m.l+i*bw+bw/2, yR(r.cum)]);
+  s += `<polyline fill="none" stroke="var(--cum)" stroke-width="2.5" points="${pts.map(p=>p.join(",")).join(" ")}"/>`;
+  pts.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--cum)"/>`);
+  s += `<text class="mute" x="${m.l+iw/2}" y="${H-6}" text-anchor="middle">Wafer ID(片號)</text></svg>`;
+  $("chart").innerHTML = s;
+  $("chart").querySelectorAll("g[data-i]").forEach(g=>{
+    const r = A.res[+g.dataset.i];
+    g.addEventListener("mousemove", e=>{
+      const t = $("tip"); t.style.display = "block";
+      t.style.left = Math.min(e.clientX+14, innerWidth-260)+"px"; t.style.top = (e.clientY+14)+"px";
+      t.innerHTML = `<b>Wafer ${String(r.slot).padStart(2,"0")}</b><br>平均良率損失 ${r.loss.toFixed(2)}%(累計 ${r.cum.toFixed(1)}%)<br>`
+        + `含假設值平均良率 ${r.avgAll.toFixed(2)}%<br>實測 ${r.nMeas} 片(平均 ${r.avgMeas==null?"-":r.avgMeas.toFixed(2)+"%"})、空白 ${r.nBlank} 片`;
+    });
+    g.addEventListener("mouseleave", ()=> $("tip").style.display = "none");
+  });
+}
+
+function drawTable(A){
+  let h = "<thead><tr><th>Wafer ID</th><th>實測片數</th><th>空白片數</th><th>實測平均良率 %</th><th>含假設值平均良率 %</th><th>良率損失 %</th><th>累計佔比 %</th></tr></thead><tbody>";
+  for(const r of A.res)
+    h += `<tr><td>${String(r.slot).padStart(2,"0")}</td><td>${r.nMeas}</td><td>${r.nBlank}</td><td>${r.avgMeas==null?"":r.avgMeas.toFixed(2)}</td><td>${r.avgAll.toFixed(2)}</td><td>${r.loss.toFixed(2)}</td><td>${r.cum.toFixed(1)}</td></tr>`;
+  $("tbl2").innerHTML = h + "</tbody>";
+}
+
+function update(){
+  const part = $("part").value; if(!part) return;
+  const assume = +$("blank").value; $("blankV").textContent = assume + "%";
+  const minW = Math.max(1, Math.min(SLOTS, parseInt($("minW").value,10) || 1));
+  const A = analyze(part, assume, minW);
+  $("chartCard").hidden = false;
+  $("chartTitle").textContent = `Part no. ${part} — ${A.N} lots,空白 wafer 以 ${assume}% 計`;
+  if(!A.N){ $("chart").innerHTML = '<div class="msg">此條件下沒有 lot</div>'; $("tbl2").innerHTML = ""; return; }
+  drawChart(A); drawTable(A);
+}
+
+/* ---------- wiring ---------- */
+$("btnPick2").onclick = () => { $("fileInput2").value = ""; $("fileInput2").click(); };
+$("btnFromP1").onclick = loadFromSummary;
+$("fileInput2").onchange = e => loadFiles(e.target.files);
+$("part").onchange = update; $("blank").oninput = update; $("minW").oninput = update;
+const drop = $("drop2");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("on"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove("on"); }));
+drop.addEventListener("drop", e => loadFiles(e.dataTransfer.files));
+
+})();
+</script>
+<script>
+document.getElementById("tabs").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-t]"); if(!b) return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
+  document.querySelectorAll(".page").forEach(p=>p.hidden = p.id !== b.dataset.t);
+});
 </script>
 </body>
 </html>
