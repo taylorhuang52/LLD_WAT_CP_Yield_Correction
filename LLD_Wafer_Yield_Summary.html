@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wafer Yield Summary</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e3e6ec;
+    --acc:#1f6feb; --acc-ink:#fff; --warn:#b54708; --warn-bg:#fff4e5; --ok:#067647;
+    --hd:#eef1f6; --lo:#fdecea; --lo-ink:#b42318;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#14171d; --card:#1c2029; --ink:#e8ebf1; --mute:#98a2b3; --line:#2d3340;
+      --acc:#4c8dff; --acc-ink:#0b1220; --warn:#fdb022; --warn-bg:#3a2a0d; --ok:#47cd89;
+      --hd:#242a36; --lo:#3b1d1a; --lo-ink:#f97066; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
+  .wrap{max-width:1500px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .stat{color:var(--mute)} .stat b{color:var(--ink)}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);margin-top:12px}
+  .drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+  progress{width:220px;height:10px}
+  .warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+  details{margin-top:10px} summary{cursor:pointer;color:var(--mute)}
+  .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+  th,td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right}
+  th{background:var(--hd);position:sticky;top:0;cursor:pointer;user-select:none;z-index:2}
+  th:hover{color:var(--acc)}
+  td:nth-child(-n+4),th:nth-child(-n+4){text-align:left}
+  td:first-child,th:first-child{position:sticky;left:0;background:var(--card);font-weight:600;z-index:1}
+  th:first-child{background:var(--hd);z-index:3}
+  td.orange{background:#ffe3c2;color:#7a3e00}
+  td.pink{background:#ffc9d4;color:#8a1030}
+  td.dup{box-shadow:inset 0 -2px 0 var(--acc)}
+  td.empty{color:var(--mute)}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  label.th{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+  input[type=number]{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+  .dl td,.dl th{text-align:left;position:static;cursor:default;font-weight:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Wafer Yield Summary</h1>
+  <p class="sub">選擇 log 根目錄 → 掃描子目錄內所有 csv → 擷取每片 wafer 的 Pass% → 匯出 Excel(列 = Lot,欄 = Wafer 01~25)</p>
+
+  <div class="card">
+    <div class="bar">
+      <button class="pri" id="btnPick">📁 選擇目錄…</button>
+      <button id="btnExport" disabled>⬇ 匯出 Excel</button>
+      <span class="stat">底色:13U/15U → <span style="background:#ffe3c2;color:#7a3e00;padding:0 6px;border-radius:4px">60≤Y&lt;75</span> <span style="background:#ffc9d4;color:#8a1030;padding:0 6px;border-radius:4px">Y&lt;60</span>;其他 → <span style="background:#ffe3c2;color:#7a3e00;padding:0 6px;border-radius:4px">75≤Y&lt;85</span> <span style="background:#ffc9d4;color:#8a1030;padding:0 6px;border-radius:4px">Y&lt;75</span></span>
+      <progress id="prog" value="0" max="1" hidden></progress>
+      <span class="stat" id="stat"></span>
+    </div>
+    <input type="file" id="fileInput" webkitdirectory directory multiple hidden>
+    <div class="drop" id="drop">或將資料夾拖曳到這裡</div>
+    <div id="warns"></div>
+  </div>
+
+  <div class="card" id="resCard" hidden>
+    <div class="tw"><table id="tbl"></table></div>
+    <div class="legend">點欄位標題可排序(匯出順序同畫面)。藍色底線 = 該片有重複測試,已取 Test End Date 較晚者。Test End Date / Computer Name / Part no. 取該 lot 內最晚測試的那片。</div>
+    <details id="dupBox"><summary id="dupSum"></summary>
+      <div class="tw" style="margin-top:8px;max-height:300px"><table class="dl" id="dupTbl"></table></div>
+    </details>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- parsing ---------- */
+const HEAD_BYTES = 12288;   // header 在檔案前段,只讀開頭即可
+const MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+
+function parseDate(s){            // "Fri Dec 04 20:12:53 2026"
+  const m = /(\w{3})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})/.exec(s||"");
+  if(!m || !(m[1] in MON)) return null;
+  return new Date(+m[6], MON[m[1]], +m[2], +m[3], +m[4], +m[5]);
+}
+/* 底色規則: 13U/15U → <60 粉紅, 60~75 淺橙;其餘 → <75 粉紅, 75~85 淺橙 */
+function grade(v, part){
+  const hi = (part==="13U" || part==="15U");
+  const [pk, og] = hi ? [60,75] : [75,85];
+  return v < pk ? "pink" : v < og ? "orange" : "";
+}
+const pad = n => String(n).padStart(2,"0");
+const fmtDate = d => d ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "";
+
+function field(txt, name){
+  const m = new RegExp("^\\s*"+name+"\\s*:[ \\t]*([^\\r\\n]*)","mi").exec(txt);
+  return m ? m[1].trim() : "";
+}
+
+function parseLog(txt){
+  const waferId = field(txt,"Wafer ID");
+  if(!waferId) return {err:"找不到 Wafer ID"};
+  const end = parseDate(field(txt,"Test End Date"));
+  if(!end) return {err:"找不到 Test End Date"};
+  let pct = null;
+  const m = /Sample\s+Pass\s+Pass%\s+Fail\s+Fail%[^\r\n]*\r?\n\s*(\d+)\s+(\d+)\s+([\d.]+)\s*%/i.exec(txt);
+  if(m) pct = parseFloat(m[3]);
+  if(pct===null || isNaN(pct)) return {err:"找不到 Pass%"};
+  let lot = field(txt,"Lot ID");
+  const w = /^(.*?)[-_]?(\d+)$/.exec(waferId);     // RK33746-01 → RK33746 / 01
+  if(!w) return {err:"Wafer ID 格式無法解析: "+waferId};
+  if(!lot) lot = w[1];
+  return {waferId, lot, slot:parseInt(w[2],10), end, start:parseDate(field(txt,"Test Start Date")),
+          computer: field(txt,"Computer Name"), pct, part: field(txt,"Production ID").slice(-3).replace(/_/g,"")};
+}
+
+/* ---------- state ---------- */
+let rows = [];        // per-lot rows
+let maxSlot = 25;
+let sortKey = "lot", sortDir = 1;
+let dupInfo = [];
+
+const $ = id => document.getElementById(id);
+
+async function processFiles(fileList){
+  const files = [...fileList].filter(f => /\.csv$/i.test(f.name));
+  if(!files.length){ $("stat").textContent = "目錄內找不到 csv 檔"; return; }
+  $("prog").hidden = false; $("prog").max = files.length; $("prog").value = 0;
+  $("btnExport").disabled = true;
+
+  const best = new Map();     // waferId → record
+  const dups = new Map();     // waferId → [records]
+  const bad = [];
+  const dec = new TextDecoder("utf-8");
+  let done = 0, t0 = performance.now();
+
+  const CONC = 8;
+  let idx = 0;
+  async function worker(){
+    while(idx < files.length){
+      const f = files[idx++];
+      try{
+        const buf = await f.slice(0, HEAD_BYTES).arrayBuffer();
+        const r = parseLog(dec.decode(buf));
+        const path = f.webkitRelativePath || f.name;
+        if(r.err){ bad.push({path, msg:r.err}); }
+        else {
+          r.path = path;
+          r.key = r.lot + "-" + pad(r.slot);     // 以 Lot + 片號判斷重複(容忍 Wafer ID 前綴筆誤)
+          if(!dups.has(r.key)) dups.set(r.key, []);
+          dups.get(r.key).push(r);
+          const cur = best.get(r.key);
+          if(!cur || r.end > cur.end) best.set(r.key, r);
+        }
+      }catch(e){ bad.push({path:f.name, msg:String(e)}); }
+      if(++done % 10 === 0 || done === files.length){
+        $("prog").value = done;
+        $("stat").textContent = `讀取中 ${done} / ${files.length}`;
+        await new Promise(r => setTimeout(r));
+      }
+    }
+  }
+  await Promise.all(Array.from({length:CONC}, worker));
+
+  /* group by lot */
+  const lots = new Map();
+  let ms = 25;
+  for(const r of best.values()){
+    if(!lots.has(r.lot)) lots.set(r.lot, {lot:r.lot, wafers:{}, parts:{}, latest:null, dupSlots:new Set()});
+    const L = lots.get(r.lot);
+    L.wafers[r.slot] = r.pct; L.parts[r.slot] = r.part;
+    if(dups.get(r.key).length > 1) L.dupSlots.add(r.slot);
+    if(!L.latest || r.end > L.latest.end) L.latest = r;
+    if(r.slot > ms) ms = r.slot;
+  }
+  maxSlot = ms;
+  rows = [...lots.values()].map(L => ({
+    lot:L.lot, end:L.latest.end, computer:L.latest.computer, part:L.latest.part, wafers:L.wafers, parts:L.parts, dupSlots:L.dupSlots
+  }));
+
+  dupInfo = [];
+  for(const [wid, arr] of dups){
+    if(arr.length < 2) continue;
+    arr.sort((a,b)=>b.end-a.end);
+    dupInfo.push({wid, list:arr});
+  }
+  dupInfo.sort((a,b)=>a.wid.localeCompare(b.wid));
+
+  const nWafer = best.size;
+  $("prog").hidden = true;
+  $("stat").innerHTML = `<b>${files.length}</b> 個檔 → <b>${rows.length}</b> lots、<b>${nWafer}</b> 片 wafer`
+    + (dupInfo.length ? `,<b>${dupInfo.length}</b> 片重複(已取較晚)` : "")
+    + `(${((performance.now()-t0)/1000).toFixed(1)}s)`;
+
+  $("warns").innerHTML = bad.length
+    ? `<div class="warn">⚠ ${bad.length} 個檔案無法解析,已略過。<details><summary>查看</summary>${
+        bad.slice(0,200).map(b=>`<div>${esc(b.path)} — ${esc(b.msg)}</div>`).join("")}</details></div>` : "";
+
+  sortKey = "lot"; sortDir = 1;
+  render();
+  $("btnExport").disabled = rows.length === 0;
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- render ---------- */
+function sortedRows(){
+  const k = sortKey, d = sortDir;
+  return [...rows].sort((a,b)=>{
+    let x, y;
+    if(k==="lot"){ x=a.lot; y=b.lot; return d * x.localeCompare(y, undefined, {numeric:true}); }
+    if(k==="end"){ x=a.end; y=b.end; return d * (x-y); }
+    if(k==="computer"){ return d * a.computer.localeCompare(b.computer); }
+    if(k==="part"){ return d * a.part.localeCompare(b.part); }
+    const s = +k;                           // wafer slot
+    x = a.wafers[s]; y = b.wafers[s];
+    if(x===undefined && y===undefined) return 0;
+    if(x===undefined) return 1; if(y===undefined) return -1;   // 空白永遠排後
+    return d * (x-y);
+  });
+}
+
+function render(){
+  $("resCard").hidden = rows.length === 0;
+  const heads = [["lot","Lot No."],["end","Test End Date"],["computer","Computer Name"],["part","Part no."]];
+  for(let s=1;s<=maxSlot;s++) heads.push([String(s), pad(s)]);
+  let h = "<thead><tr>" + heads.map(([k,t]) =>
+    `<th data-k="${k}">${t}${sortKey===k ? (sortDir>0?" ▲":" ▼") : ""}</th>`).join("") + "</tr></thead><tbody>";
+  for(const r of sortedRows()){
+    h += `<tr><td>${esc(r.lot)}</td><td>${fmtDate(r.end)}</td><td>${esc(r.computer)}</td><td>${esc(r.part)}</td>`;
+    for(let s=1;s<=maxSlot;s++){
+      const v = r.wafers[s];
+      if(v===undefined){ h += `<td class="empty"></td>`; continue; }
+      const cls = [grade(v, r.parts[s]), r.dupSlots.has(s) ? "dup" : ""].filter(Boolean).join(" ");
+      h += `<td${cls?` class="${cls}"`:""}>${v.toFixed(2)}</td>`;
+    }
+    h += "</tr>";
+  }
+  $("tbl").innerHTML = h + "</tbody>";
+
+  $("dupBox").hidden = dupInfo.length === 0;
+  $("dupSum").textContent = `重複測試明細(${dupInfo.length} 片,✔ = 採用)`;
+  let d = "<thead><tr><th>Lot-Slot</th><th></th><th>Test End Date</th><th>Pass%</th><th>Computer</th><th>Wafer ID(檔內)</th><th>檔案</th></tr></thead><tbody>";
+  for(const {wid,list} of dupInfo) list.forEach((r,i)=>{
+    d += `<tr><td>${i===0?esc(wid):""}</td><td>${i===0?"✔":""}</td><td>${fmtDate(r.end)}</td><td>${r.pct.toFixed(2)}</td><td>${esc(r.computer)}</td><td>${esc(r.waferId)}</td><td>${esc(r.path)}</td></tr>`;
+  });
+  $("dupTbl").innerHTML = d + "</tbody>";
+}
+
+$("tbl").addEventListener("click", e=>{
+  const th = e.target.closest("th"); if(!th) return;
+  const k = th.dataset.k;
+  if(sortKey===k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+  render();
+});
+
+/* ---------- import ---------- */
+$("btnPick").onclick = () => { $("fileInput").value = ""; $("fileInput").click(); };
+$("fileInput").onchange = e => processFiles(e.target.files);
+
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("on"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove("on"); }));
+drop.addEventListener("drop", async e=>{
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = [];
+  async function walk(entry, path){
+    if(entry.isFile){
+      const f = await new Promise((res,rej)=>entry.file(res,rej));
+      Object.defineProperty(f, "webkitRelativePath", {value: path + f.name});
+      out.push(f);
+    } else if(entry.isDirectory){
+      const rd = entry.createReader();
+      let batch;
+      do{
+        batch = await new Promise((res,rej)=>rd.readEntries(res,rej));
+        for(const c of batch) await walk(c, path + entry.name + "/");
+      }while(batch.length);
+    }
+  }
+  $("stat").textContent = "掃描目錄…";
+  for(const en of items) await walk(en, "");
+  processFiles(out);
+});
+
+/* ---------- Excel (.xlsx) writer, no external library ---------- */
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c = CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+
+function zipStore(entries){            // [{name, data:Uint8Array}]
+  const enc = new TextEncoder(), parts = [], cd = [];
+  let off = 0;
+  const u16 = n => [n&255,(n>>8)&255], u32 = n => [n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  for(const e of entries){
+    const nm = enc.encode(e.name), crc = crc32(e.data), sz = e.data.length;
+    const lh = new Uint8Array([0x50,0x4b,3,4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21),
+      ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0)]);
+    parts.push(lh, nm, e.data);
+    cd.push(new Uint8Array([0x50,0x4b,1,2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21),
+      ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += lh.length + nm.length + sz;
+  }
+  let cdSize = 0; for(const c of cd) cdSize += c.length;
+  const end = new Uint8Array([0x50,0x4b,5,6, 0,0,0,0, ...u16(entries.length), ...u16(entries.length), ...u32(cdSize), ...u32(off), 0,0]);
+  return new Blob([...parts, ...cd, end], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+function colName(i){ let s=""; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+const xe = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function buildXlsx(data){
+  const enc = new TextEncoder();
+  const head = ["Lot No.","Test End Date","Computer Name","Part no."];
+  for(let s=1;s<=maxSlot;s++) head.push(pad(s));
+  const str = (ref, v, st) => `<c r="${ref}" t="inlineStr"${st?` s="${st}"`:""}><is><t>${xe(v)}</t></is></c>`;
+  let sd = `<row r="1">` + head.map((h,i)=>str(colName(i)+"1", h, 1)).join("") + `</row>`;
+  data.forEach((r,ri)=>{
+    const n = ri+2;
+    let c = str("A"+n, r.lot) + str("B"+n, fmtDate(r.end)) + str("C"+n, r.computer) + str("D"+n, r.part);
+    for(let s=1;s<=maxSlot;s++){
+      const v = r.wafers[s];
+      if(v!==undefined) c += `<c r="${colName(s+3)}${n}" s="${({"":2,orange:3,pink:4})[grade(v, r.parts[s])]}"><v>${v}</v></c>`;   // 缺片 → 不寫 cell = 空白
+    }
+    sd += `<row r="${n}">${c}</row>`;
+  });
+  const lastCol = colName(head.length-1);
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCol}${data.length+1}"/>
+<sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="1" topLeftCell="E2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
+<cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${head.length}" width="8" customWidth="1"/></cols>
+<sheetData>${sd}</sheetData></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE3C2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC9D4"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/><xf numFmtId="2" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/></cellXfs></styleSheet>`;
+  const files = {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Yield" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml": styles,
+    "xl/worksheets/sheet1.xml": sheet,
+  };
+  return zipStore(Object.entries(files).map(([name,s]) => ({name, data:enc.encode(s)})));
+}
+
+$("btnExport").onclick = () => {
+  const blob = buildXlsx(sortedRows());
+  const d = new Date();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `WaferYield_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+};
+</script>
+</body>
+</html>
