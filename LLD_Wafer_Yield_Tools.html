@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLD Wafer Yield 工具(Summary / Pareto / WAT_CP_check)</title>
+<style>
+:root{ --bg:#f5f6f8;
+    --card:#fff;
+    --ink:#1d2330;
+    --mute:#667085;
+    --line:#e3e6ec;
+    --acc:#1f6feb;
+    --acc-ink:#fff;
+    --warn:#b54708;
+    --warn-bg:#fff4e5;
+    --ok:#067647;
+    --hd:#eef1f6;
+    --lo:#fdecea;
+    --lo-ink:#b42318;
+    --grid:#e9ecf2;
+    --meas:#2b6cde;
+    --blank:#f0a53a;
+    --cum:#d92d4f;
+    --line80:#8a93a5; }
+@media (prefers-color-scheme:dark){ :root{ --bg:#14171d;
+    --card:#1c2029;
+    --ink:#e8ebf1;
+    --mute:#98a2b3;
+    --line:#2d3340;
+    --acc:#4c8dff;
+    --acc-ink:#0b1220;
+    --warn:#fdb022;
+    --warn-bg:#3a2a0d;
+    --ok:#47cd89;
+    --hd:#242a36;
+    --lo:#3b1d1a;
+    --lo-ink:#f97066;
+    --grid:#2a303c;
+    --meas:#5b94ff;
+    --blank:#f6b756;
+    --cum:#ff6b86;
+    --line80:#98a2b3; } }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:10px 16px 0;}
+.tabs button{border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--hd);color:var(--mute);padding:8px 18px;font:inherit;cursor:pointer;margin-bottom:-1px}
+.tabs button.on{background:var(--card);color:var(--ink);font-weight:600;border-color:var(--line);border-bottom:1px solid var(--card)}
+.page[hidden]{display:none}
+
+#p1 .wrap{max-width:1500px;margin:0 auto;padding:20px 16px 48px}
+#p1 h1{font-size:20px;margin:0 0 4px}
+#p1 .sub{color:var(--mute);margin:0 0 16px}
+#p1 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#p1 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#p1 button,#p1 .btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+#p1 button:hover{border-color:var(--acc)}
+#p1 button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+#p1 button:disabled{opacity:.45;cursor:not-allowed}
+#p1 .stat{color:var(--mute)} #p1 .stat b{color:var(--ink)}
+#p1 .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);margin-top:12px}
+#p1 .drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#p1 progress{width:220px;height:10px}
+#p1 .warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+#p1 details{margin-top:10px} #p1 summary{cursor:pointer;color:var(--mute)}
+#p1 .tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+#p1 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#p1 th,#p1 td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right}
+#p1 th{background:var(--hd);position:sticky;top:0;cursor:pointer;user-select:none;z-index:2}
+#p1 th:hover{color:var(--acc)}
+#p1 td:nth-child(-n+4),#p1 th:nth-child(-n+4){text-align:left}
+#p1 td:first-child,#p1 th:first-child{position:sticky;left:0;background:var(--card);font-weight:600;z-index:1}
+#p1 th:first-child{background:var(--hd);z-index:3}
+#p1 td.orange{background:#ffe3c2;color:#7a3e00}
+#p1 td.pink{background:#ffc9d4;color:#8a1030}
+#p1 td.dup{box-shadow:inset 0 -2px 0 var(--acc)}
+#p1 td.empty{color:var(--mute)}
+#p1 .legend{font-size:12px;color:var(--mute);margin-top:8px}
+#p1 label.th{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+#p1 input[type=number]{width:70px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+#p1 .dl td,#p1 .dl th{text-align:left;position:static;cursor:default;font-weight:normal}
+
+
+#p2 .wrap{max-width:1300px;margin:0 auto;padding:20px 16px 48px}
+#p2 h1{font-size:20px;margin:0 0 4px}
+#p2 .sub{color:var(--mute);margin:0 0 16px}
+#p2 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#p2 .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#p2 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+#p2 button:hover{border-color:var(--acc)}
+#p2 button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+#p2 select,#p2 input[type=number]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+#p2 input[type=number]{width:64px}
+#p2 .stat{color:var(--mute)} #p2 .stat b{color:var(--ink)}
+#p2 .ctl{display:flex;align-items:center;gap:8px}
+#p2 .ctl .v{min-width:44px;font-weight:600;font-variant-numeric:tabular-nums}
+#p2 input[type=range]{width:200px;accent-color:var(--acc)}
+#p2 .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--mute);margin-top:12px}
+#p2 .drop.on{border-color:var(--acc)}
+#p2 .msg{margin-top:10px;font-size:13px;color:#b54708;background:#fff4e5;border-radius:8px;padding:8px 12px}
+  @media (prefers-color-scheme:dark){#p2 .msg{background:#3a2a0d;color:#fdb022}}
+#p2 svg{width:100%;height:auto;display:block}
+#p2 svg text{fill:var(--ink);font-size:12px;font-family:inherit}
+#p2 svg .mute{fill:var(--mute)}
+#p2 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 0}
+#p2 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#p2 .tw{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+#p2 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#p2 th,#p2 td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:right}
+#p2 th{background:var(--hd);position:sticky;top:0}
+#p2 td:first-child,#p2 th:first-child{text-align:left;font-weight:600}
+#p2 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:7px;font-size:12px;line-height:1.5;z-index:9;display:none;white-space:nowrap}
+#p2 .note{font-size:12px;color:var(--mute);margin-top:8px}
+#p2 .split{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+@media (max-width:900px){ #p2 .split{grid-template-columns:1fr} }
+#p2 .boat{border-left:1px solid var(--line);padding-left:18px}
+@media (max-width:900px){ #p2 .boat{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:12px} }
+#p2 .boathd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#p2 .boathd select{font-size:12px;max-width:100%}
+#p2 .cass{border:2px solid var(--line80);border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:2px}
+#p2 .slot{display:flex;justify-content:space-between;align-items:center;height:24px;padding:0 9px;border-radius:3px;font-size:12px;font-variant-numeric:tabular-nums}
+#p2 .slot em{font-style:normal;opacity:.75;font-size:11px}
+#p2 .scale{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute)}
+#p2 .scale i{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#d1495b,#f7f1d5,#2b6cde)}
+
+
+/* ===== p3: WAT_CP_check ===== */
+#p3{--bad:#c62828;--badbg:#fdecec;--ok:#1b7a43;--okbg:#e7f5ec;--warn:#9a6700;--warnbg:#fff4d6}
+@media (prefers-color-scheme:dark){#p3{--bad:#ff8a80;--badbg:#3a1e1e;--ok:#6fd49a;--okbg:#17301f;--warn:#f0c15a;--warnbg:#38300f}}
+#p3 .w3{max-width:1500px;margin:0 auto;padding:20px 16px 48px}
+#p3 h1{font-size:20px;margin:0 0 4px}
+#p3 .sub{color:var(--mute);margin:0 0 16px}
+#p3 h2{font-size:16px;margin:24px 0 10px}
+#p3 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){#p3 .grid{grid-template-columns:1fr}}
+#p3 .drop{display:block;background:var(--card);border:2px dashed var(--line);border-radius:10px;padding:18px;cursor:pointer;transition:border-color .15s}
+#p3 .drop:hover,#p3 .drop.over{border-color:var(--acc)}
+#p3 .drop b{display:block;font-size:16px}
+#p3 .drop span{color:var(--mute);font-size:13px}
+#p3 .drop .fn{display:block;margin-top:8px;color:var(--ok);font-size:13px;word-break:break-all}
+#p3 .drop input{display:none}
+#p3 .rules{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#p3 .rule{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center}
+#p3 .rule input{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:5px;padding:2px 6px}
+#p3 .rule input[type=number]{width:62px}
+#p3 .rule input[type=text]{width:70px}
+#p3 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
+#p3 button:hover{border-color:var(--acc)}
+#p3 button:disabled{opacity:.45;cursor:not-allowed}
+#p3 button.x{padding:0 6px;border:0;color:var(--mute)}
+#p3 .verdict{border-radius:10px;padding:16px 18px;font-size:18px;font-weight:600;margin-top:8px}
+#p3 .verdict.bad{background:var(--badbg);color:var(--bad)}
+#p3 .verdict.ok{background:var(--okbg);color:var(--ok)}
+#p3 .stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+#p3 .stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-width:130px}
+#p3 .stat b{display:block;font-size:22px}
+#p3 .stat span{color:var(--mute);font-size:13px}
+#p3 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+#p3 table{border-collapse:collapse;width:100%;font-size:14px}
+#p3 th,#p3 td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+#p3 th{color:var(--mute);font-weight:500;background:var(--hd)}
+#p3 td.n,#p3 th.n{text-align:right;font-variant-numeric:tabular-nums}
+#p3 tr:last-child td{border-bottom:0}
+#p3 td.bad{color:var(--bad);font-weight:600}
+#p3 .msg{padding:12px 14px;border-radius:8px;background:var(--warnbg);color:var(--warn);margin:10px 0}
+#p3 details{margin-top:14px}
+#p3 summary{cursor:pointer;color:var(--mute)}
+#p3 .bar{display:flex;gap:10px;align-items:center;margin:10px 0}
+#p3 select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs">
+  <button class="on" data-t="p1">LLD_Wafer_Yield_Summary</button>
+  <button data-t="p2">Wafer_Yield_Pareto</button>
+  <button data-t="p3">WAT_CP_check</button>
+</div>
+<section class="page" id="p1">
+<div class="wrap">
+  <h1>Wafer Yield Summary</h1>
+  <p class="sub">選擇 log 根目錄 → 掃描子目錄內所有 csv → 擷取每片 wafer 的 Pass% → 匯出 Excel(列 = Lot,欄 = Wafer 01~25)</p>
+
+  <div class="card">
+    <div class="bar">
+      <button class="pri" id="btnPick">📁 選擇目錄…</button>
+      <button id="btnExport" disabled>⬇ 匯出 Excel</button>
+      <span class="stat">底色:13U/15U → <span style="background:#ffe3c2;color:#7a3e00;padding:0 6px;border-radius:4px">60≤Y&lt;75</span> <span style="background:#ffc9d4;color:#8a1030;padding:0 6px;border-radius:4px">Y&lt;60</span>;其他 → <span style="background:#ffe3c2;color:#7a3e00;padding:0 6px;border-radius:4px">75≤Y&lt;85</span> <span style="background:#ffc9d4;color:#8a1030;padding:0 6px;border-radius:4px">Y&lt;75</span></span>
+      <progress id="prog" value="0" max="1" hidden></progress>
+      <span class="stat" id="stat"></span>
+    </div>
+    <input type="file" id="fileInput" webkitdirectory directory multiple hidden>
+    <div class="drop" id="drop">或將資料夾拖曳到這裡</div>
+    <div id="warns"></div>
+  </div>
+
+  <div class="card" id="resCard" hidden>
+    <div class="tw"><table id="tbl"></table></div>
+    <div class="legend">點欄位標題可排序(匯出順序同畫面)。藍色底線 = 該片有重複測試,已取 Test End Date 較晚者。Test End Date / Computer Name / Part no. 取該 lot 內最晚測試的那片。</div>
+    <details id="dupBox"><summary id="dupSum"></summary>
+      <div class="tw" style="margin-top:8px;max-height:300px"><table class="dl" id="dupTbl"></table></div>
+    </details>
+  </div>
+</div>
+
+</section>
+<section class="page" id="p2" hidden>
+<div class="wrap">
+  <h1>Wafer Yield Pareto</h1>
+  <p class="sub">匯入 Wafer Yield Summary 匯出的 Excel(可一次選多個檔)→ 選 Part no. → 以柏拉圖呈現各 Wafer ID(片號 01~25)的良率損失</p>
+
+  <div class="card">
+    <div class="bar">
+      <button class="pri" id="btnPick2">📂 匯入 Excel…</button>
+      <button id="btnFromP1" title="直接使用第1頁剛掃描的結果">⇄ 載入第1頁結果</button>
+      <input type="file" id="fileInput2" accept=".xlsx" multiple hidden>
+      <label class="ctl">Part no. <select id="part" disabled></select></label>
+      <label class="ctl">空白 wafer 假設良率
+        <input type="range" id="blank" min="0" max="80" step="1" value="60">
+        <span class="v" id="blankV">60%</span></label>
+      <label class="ctl">排除有效片數 &lt; <input type="number" id="minW" value="1" min="1" max="25"> 的 lot</label>
+    </div>
+    <div class="bar" style="margin-top:10px"><span class="stat" id="stat2">尚未匯入檔案</span></div>
+    <div class="drop" id="drop2">或將 .xlsx 檔拖曳到這裡</div>
+    <div id="msgs"></div>
+  </div>
+
+  <div class="card" id="chartCard" hidden>
+    <div id="chartTitle" style="font-weight:600"></div>
+    <div class="split"><div class="main">
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="background:var(--meas)"></i>實測 wafer 的良率損失</span>
+      <span><i style="background:var(--blank)"></i>空白 wafer(以假設良率計)的損失</span>
+      <span><i style="background:var(--cum);height:3px;vertical-align:3px"></i>累計佔比</span>
+    </div>
+    <div class="note">良率損失 = 100% − 良率,每個片號對 lot 取平均(空白 wafer 以滑桿設定的良率代入);由大到小排序,折線為累計佔總損失的百分比。</div>
+    </div>
+    <aside class="boat">
+      <div class="boathd"><b>晶柱圖(Heatmap)</b>
+        <select id="heatOrder" title="由上而下的片號順序">
+          <option value="desc">上→下:25 → 1(晶柱常規)</option>
+          <option value="asc">上→下:1 → 25</option>
+        </select></div>
+      <div class="cass" id="cass"></div>
+      <div class="scale"><span id="scLo"></span><i></i><span id="scHi"></span></div>
+      <div class="note">顏色 = 含假設值的平均良率(此 Part no. 內相對 min~max,紅 → 藍 = 低 → 高)。</div>
+    </aside></div>
+    <div class="tw"><table id="tbl2"></table></div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+</section>
+<section class="page" id="p3" hidden>
+<div class="w3">
+<h1>WAT_CP_check:WAT 允收 vs CP 測試檢查</h1>
+<p class="sub">找出 WAT 未達允收標準（應 hold）卻已有 CP 測試紀錄的 wafer。檔案只在本機瀏覽器內處理，不會上傳。</p>
+
+<div class="grid">
+  <label class="drop" id="p3dropW"><b>1. WAT 檔</b><span>WAT_CP_Summary_*.xlsx（欄位 #1–#25 為各片 WAT yield）</span><span class="fn" id="p3fnW"></span><input type="file" id="p3fW" accept=".xlsx"></label>
+  <label class="drop" id="p3dropC"><b>2. CP 檔（可多選）</b><span>WaferYield_*.xlsx，15U、13U 等各 Part 檔可一起選</span><span class="fn" id="p3fnC"></span><input type="file" id="p3fC" accept=".xlsx" multiple></label>
+</div>
+
+<h2>WAT 允收標準</h2>
+<div class="rules" id="p3rules"></div>
+<div class="msg" id="p3err" hidden></div>
+
+<div id="p3out"></div>
+</div>
+</section>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const state={wat:null,cps:[],rules:[{part:'13U',pct:40},{part:'15U',pct:60}],def:80,filter:'ALL',res:null};
+
+/* ---------- 內建 xlsx 讀取（不需網路、不需外部套件） ---------- */
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  let e=u8.length-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('不是有效的 xlsx 檔');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  const ents={},dec=new TextDecoder();
+  for(let i=0;i<n;i++){
+    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
+    ents[dec.decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,u8.length>0),off:dv.getUint32(p+42,true)};
+    p+=46+nl+el+cl;
+  }
+  return{
+    has:k=>k in ents,
+    async text(k){
+      const x=ents[k];if(!x)return null;
+      const s=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true);
+      const raw=u8.subarray(s,s+x.cs);
+      if(x.m===0)return dec.decode(raw);
+      const st=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(st).text();
+    }};
+}
+const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+const tags=(n,t)=>Array.from(n.getElementsByTagNameNS('*',t));
+function colIdx(ref){let c=0;for(const ch of ref.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1}
+
+async function readSheets(file){
+  const z=await unzip(await file.arrayBuffer());
+  let sst=[];
+  const ss=await z.text('xl/sharedStrings.xml');
+  if(ss)sst=tags(xml(ss),'si').map(si=>tags(si,'t').map(t=>t.textContent).join(''));
+  const wb=xml(await z.text('xl/workbook.xml'));
+  const rels={};
+  tags(xml(await z.text('xl/_rels/workbook.xml.rels')),'Relationship').forEach(r=>{
+    const t=r.getAttribute('Target');rels[r.getAttribute('Id')]=t.startsWith('/')?t.slice(1):'xl/'+t});
+  const out=[];
+  for(const sh of tags(wb,'sheet')){
+    const rid=sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id');
+    const path=rels[rid];const sx=path&&await z.text(path);if(!sx)continue;
+    const rows=[];
+    for(const r of tags(xml(sx),'row')){
+      const arr=[];
+      for(const c of tags(r,'c')){
+        const t=c.getAttribute('t'),vN=tags(c,'v')[0];let v=null;
+        if(t==='inlineStr')v=tags(c,'t').map(x=>x.textContent).join('');
+        else if(vN){const s=vN.textContent;
+          if(t==='s')v=sst[+s];else if(t==='str')v=s;else if(t==='b')v=s==='1';else if(t==='e')v=null;
+          else v=s===''?null:parseFloat(s);}
+        arr[colIdx(c.getAttribute('r'))]=v;
+      }
+      rows.push(arr);
+    }
+    out.push({name:sh.getAttribute('name'),rows});
+  }
+  return out;
+}
+
+const num=v=>{if(v==null||String(v).trim()==='')return null;const x=typeof v==='number'?v:parseFloat(v);return isNaN(x)?null:x};
+function fmtDate(v){
+  if(typeof v==='number'&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,19).replace('T',' ')}
+  return v==null?'':String(v);
+}
+/* 把 sheet 轉成 {lot -> {part,date,comp,vals[1..25]}} */
+function toTable(sheets,name){
+  for(const sh of sheets){
+    for(let h=0;h<Math.min(10,sh.rows.length);h++){
+      const hd=(sh.rows[h]||[]).map(x=>String(x??'').trim());
+      const lotC=hd.findIndex(x=>/^lot\s*no\.?$/i.test(x));
+      if(lotC<0)continue;
+      const partC=hd.findIndex(x=>/^part\s*no\.?$/i.test(x));
+      const dateC=hd.findIndex(x=>/^test\s*(end\s*)?date$/i.test(x));
+      const compC=hd.findIndex(x=>/^(computer\s*name|station)$/i.test(x));
+      const slots={};
+      hd.forEach((x,i)=>{const m=x.match(/^#?(\d{1,2})$/);if(m&&+m[1]>=1&&+m[1]<=25)slots[+m[1]]=i});
+      if(Object.keys(slots).length<20)continue;
+      const map=new Map();
+      for(const r of sh.rows.slice(h+1)){
+        const lot=String(r[lotC]??'').trim();if(!lot)continue;
+        const vals=[];for(let s=1;s<=25;s++)vals[s]=num(r[slots[s]]);
+        map.set(lot,{part:partC>=0?String(r[partC]??'').trim():'',date:dateC>=0?fmtDate(r[dateC]):'',comp:compC>=0?String(r[compC]??''):'',vals});
+      }
+      return map;
+    }
+  }
+  throw new Error(name+'：找不到含 Lot 編號與 #1–#25（或 01–25）欄位的表格');
+}
+
+/* ---------- 檢查邏輯 ---------- */
+const thr=part=>{const r=state.rules.find(r=>r.part.trim().toUpperCase()===part.toUpperCase());return r?r.pct:state.def};
+function run(){
+  if(!state.wat||!state.cps.length)return;
+  const viol=[],miss=[],unmatched=[],parts={};
+  const P=p=>parts[p]??=({part:p,thr:thr(p),lots:0,tested:0,failWat:0,held:0,viol:0});
+  for(const cp of state.cps){
+    for(const [lot,c] of cp){
+      const w=state.wat.get(lot);
+      if(!w){unmatched.push({lot,part:c.part});continue}
+      const part=w.part||c.part||'?',t=thr(part),ps=P(part);
+      ps.lots++;
+      for(let s=1;s<=25;s++){
+        const cv=c.vals[s],wv=w.vals[s];
+        if(cv==null){ if(wv!=null&&wv<t)ps.held++; continue }
+        ps.tested++;
+        if(wv==null){miss.push({part,lot,s,cv});continue}
+        if(wv<t){ps.failWat++;ps.viol++;viol.push({part,lot,s,wv,t,cv,date:c.date,comp:c.comp})}
+      }
+    }
+  }
+  viol.sort((a,b)=>a.part.localeCompare(b.part)||a.lot.localeCompare(b.lot)||a.s-b.s);
+  state.res={viol,miss,unmatched,parts:Object.values(parts).sort((a,b)=>a.part.localeCompare(b.part))};
+  render();
+}
+
+function render(){
+  const R=state.res;if(!R)return;
+  const list=state.filter==='ALL'?R.viol:R.viol.filter(v=>v.part===state.filter);
+  const lots=new Set(list.map(v=>v.lot)).size;
+  const tested=R.parts.reduce((a,p)=>a+p.tested,0);
+  let h=R.viol.length
+    ?`<div class="verdict bad">發現 ${R.viol.length} 片 wafer 的 WAT 未達標卻已有 CP 紀錄（${new Set(R.viol.map(v=>v.lot)).size} 個 Lot）</div>`
+    :`<div class="verdict ok">未發現違規：所有 WAT 未達標的 wafer 皆沒有 CP 紀錄</div>`;
+  h+=`<div class="stats">
+    <div class="stat"><b>${tested}</b><span>有 CP 紀錄的 wafer</span></div>
+    <div class="stat"><b>${R.viol.length}</b><span>違規（應 hold 卻已 CP）</span></div>
+    <div class="stat"><b>${R.parts.reduce((a,p)=>a+p.held,0)}</b><span>WAT 未達標且已 hold</span></div>
+    <div class="stat"><b>${R.miss.length}</b><span>有 CP 但 WAT 空白</span></div>
+    <div class="stat"><b>${R.unmatched.length}</b><span>CP Lot 在 WAT 找不到</span></div></div>`;
+  h+=`<h2>各 Part 統計</h2><div class="wrap"><table><tr><th>Part</th><th class="n">允收標準</th><th class="n">Lot 數</th><th class="n">有 CP 的 wafer</th><th class="n">已 hold</th><th class="n">違規</th></tr>`+
+    R.parts.map(p=>`<tr><td>${esc(p.part)}</td><td class="n">${p.thr}%</td><td class="n">${p.lots}</td><td class="n">${p.tested}</td><td class="n">${p.held}</td><td class="n ${p.viol?'bad':''}">${p.viol}</td></tr>`).join('')+`</table></div>`;
+  h+=`<h2>違規明細</h2><div class="bar"><select id="p3flt"><option value="ALL">全部 Part</option>`+
+    R.parts.map(p=>`<option ${state.filter===p.part?'selected':''}>${esc(p.part)}</option>`).join('')+
+    `</select><button id="p3csv" ${list.length?'':'disabled'}>匯出 CSV</button><span class="sub" style="margin:0">${list.length} 片 / ${lots} 個 Lot</span></div>`;
+  h+=list.length?`<div class="wrap"><table><tr><th>Part</th><th>Lot</th><th class="n">Wafer</th><th class="n">WAT %</th><th class="n">允收 %</th><th class="n">CP %</th><th>CP 測試時間</th><th>CP 機台</th></tr>`+
+    list.map(v=>`<tr><td>${esc(v.part)}</td><td>${esc(v.lot)}</td><td class="n">#${v.s}</td><td class="n bad">${v.wv}</td><td class="n">${v.t}</td><td class="n">${v.cv}</td><td>${esc(v.date)}</td><td>${esc(v.comp)}</td></tr>`).join('')+`</table></div>`
+    :`<div class="wrap"><table><tr><td>沒有符合的資料</td></tr></table></div>`;
+  if(R.miss.length)h+=`<details><summary>WAT 空白但有 CP 紀錄的 wafer（${R.miss.length} 片，無法判定，建議確認）</summary><div class="wrap"><table><tr><th>Part</th><th>Lot</th><th class="n">Wafer</th><th class="n">CP %</th></tr>`+
+    R.miss.slice(0,300).map(m=>`<tr><td>${esc(m.part)}</td><td>${esc(m.lot)}</td><td class="n">#${m.s}</td><td class="n">${m.cv}</td></tr>`).join('')+`</table></div></details>`;
+  if(R.unmatched.length)h+=`<details><summary>CP 檔中有、但 WAT 檔找不到的 Lot（${R.unmatched.length} 個）</summary><p>${R.unmatched.map(u=>esc(u.lot)).join('、')}</p></details>`;
+  $('p3out').innerHTML=h;
+  $('p3flt').onchange=e=>{state.filter=e.target.value;render()};
+  $('p3csv').onclick=()=>{
+    const rows=[['Part','Lot','Wafer','WAT%','允收%','CP%','CP測試時間','CP機台'],...list.map(v=>[v.part,v.lot,v.s,v.wv,v.t,v.cv,v.date,v.comp])];
+    const t='\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='WAT_hold_violations.csv';a.click();
+  };
+}
+
+/* ---------- 允收標準設定 ---------- */
+function renderRules(){
+  const box=$('p3rules');box.innerHTML='';
+  state.rules.forEach((r,i)=>{
+    const d=document.createElement('div');d.className='rule';
+    d.innerHTML=`<input type="text" value="${esc(r.part)}" aria-label="Part"> &lt; <input type="number" min="0" max="100" value="${r.pct}" aria-label="允收標準"> % <button class="x" title="移除">×</button>`;
+    const [a,b]=d.querySelectorAll('input');
+    a.oninput=()=>{r.part=a.value;run()};b.oninput=()=>{r.pct=+b.value;run()};
+    d.querySelector('button').onclick=()=>{state.rules.splice(i,1);renderRules();run()};
+    box.appendChild(d);
+  });
+  const d=document.createElement('div');d.className='rule';
+  d.innerHTML=`其他 Part &lt; <input type="number" min="0" max="100" value="${state.def}"> %`;
+  d.querySelector('input').oninput=e=>{state.def=+e.target.value;run()};
+  box.appendChild(d);
+  const add=document.createElement('button');add.textContent='＋ 新增 Part';
+  add.onclick=()=>{state.rules.push({part:'',pct:80});renderRules()};
+  box.appendChild(add);
+}
+
+/* ---------- 檔案載入 ---------- */
+function showErr(m){const e=$('p3err');e.hidden=!m;e.textContent=m||''}
+async function load(kind,files){
+  showErr('');
+  try{
+    if(kind==='W'){
+      const f=files[0];if(!f)return;
+      state.wat=toTable(await readSheets(f),f.name);$('p3fnW').textContent=`${f.name}（${state.wat.size} 個 Lot）`;
+    }else{
+      state.cps=[];const names=[];
+      for(const f of files){const m=toTable(await readSheets(f),f.name);state.cps.push(m);names.push(`${f.name}（${m.size}）`)}
+      $('p3fnC').textContent=names.join('、');
+    }
+    run();
+  }catch(e){showErr('讀取失敗：'+e.message)}
+}
+for(const [k,drop,inp] of [['W','p3dropW','p3fW'],['C','p3dropC','p3fC']]){
+  $(inp).onchange=e=>load(k,[...e.target.files]);
+  const d=$(drop);
+  d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+  d.ondragleave=()=>d.classList.remove('over');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('over');load(k,[...e.dataTransfer.files])};
+}
+renderRules();
+
+})();
+</script>
+<script>
+(function(){
+
+"use strict";
+/* ---------- parsing ---------- */
+const HEAD_BYTES = 12288;   // header 在檔案前段,只讀開頭即可
+const MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+
+function parseDate(s){            // "Fri Dec 04 20:12:53 2026"
+  const m = /(\w{3})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})/.exec(s||"");
+  if(!m || !(m[1] in MON)) return null;
+  return new Date(+m[6], MON[m[1]], +m[2], +m[3], +m[4], +m[5]);
+}
+/* 底色規則: 13U/15U → <60 粉紅, 60~75 淺橙;其餘 → <75 粉紅, 75~85 淺橙 */
+function grade(v, part){
+  const hi = (part==="13U" || part==="15U");
+  const [pk, og] = hi ? [60,75] : [75,85];
+  return v < pk ? "pink" : v < og ? "orange" : "";
+}
+const pad = n => String(n).padStart(2,"0");
+const fmtDate = d => d ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "";
+
+function field(txt, name){
+  const m = new RegExp("^\\s*"+name+"\\s*:[ \\t]*([^\\r\\n]*)","mi").exec(txt);
+  return m ? m[1].trim() : "";
+}
+
+function parseLog(txt){
+  const waferId = field(txt,"Wafer ID");
+  if(!waferId) return {err:"找不到 Wafer ID"};
+  const end = parseDate(field(txt,"Test End Date"));
+  if(!end) return {err:"找不到 Test End Date"};
+  let pct = null;
+  const m = /Sample\s+Pass\s+Pass%\s+Fail\s+Fail%[^\r\n]*\r?\n\s*(\d+)\s+(\d+)\s+([\d.]+)\s*%/i.exec(txt);
+  if(m) pct = parseFloat(m[3]);
+  if(pct===null || isNaN(pct)) return {err:"找不到 Pass%"};
+  let lot = field(txt,"Lot ID");
+  const w = /^(.*?)[-_]?(\d+)$/.exec(waferId);     // RK33746-01 → RK33746 / 01
+  if(!w) return {err:"Wafer ID 格式無法解析: "+waferId};
+  if(!lot) lot = w[1];
+  return {waferId, lot, slot:parseInt(w[2],10), end, start:parseDate(field(txt,"Test Start Date")),
+          computer: field(txt,"Computer Name"), pct, part: field(txt,"Production ID").slice(-3).replace(/_/g,"")};
+}
+
+/* ---------- state ---------- */
+let rows = [];        // per-lot rows
+let maxSlot = 25;
+let sortKey = "lot", sortDir = 1;
+let dupInfo = [];
+
+const $ = id => document.getElementById(id);
+window.getSummaryRows = () => rows;
+
+async function processFiles(fileList){
+  const files = [...fileList].filter(f => /\.csv$/i.test(f.name));
+  if(!files.length){ $("stat").textContent = "目錄內找不到 csv 檔"; return; }
+  $("prog").hidden = false; $("prog").max = files.length; $("prog").value = 0;
+  $("btnExport").disabled = true;
+
+  const best = new Map();     // waferId → record
+  const dups = new Map();     // waferId → [records]
+  const bad = [];
+  const dec = new TextDecoder("utf-8");
+  let done = 0, t0 = performance.now();
+
+  const CONC = 8;
+  let idx = 0;
+  async function worker(){
+    while(idx < files.length){
+      const f = files[idx++];
+      try{
+        const buf = await f.slice(0, HEAD_BYTES).arrayBuffer();
+        const r = parseLog(dec.decode(buf));
+        const path = f.webkitRelativePath || f.name;
+        if(r.err){ bad.push({path, msg:r.err}); }
+        else {
+          r.path = path;
+          r.key = r.lot + "-" + pad(r.slot);     // 以 Lot + 片號判斷重複(容忍 Wafer ID 前綴筆誤)
+          if(!dups.has(r.key)) dups.set(r.key, []);
+          dups.get(r.key).push(r);
+          const cur = best.get(r.key);
+          if(!cur || r.end > cur.end) best.set(r.key, r);
+        }
+      }catch(e){ bad.push({path:f.name, msg:String(e)}); }
+      if(++done % 10 === 0 || done === files.length){
+        $("prog").value = done;
+        $("stat").textContent = `讀取中 ${done} / ${files.length}`;
+        await new Promise(r => setTimeout(r));
+      }
+    }
+  }
+  await Promise.all(Array.from({length:CONC}, worker));
+
+  /* group by lot */
+  const lots = new Map();
+  let ms = 25;
+  for(const r of best.values()){
+    if(!lots.has(r.lot)) lots.set(r.lot, {lot:r.lot, wafers:{}, parts:{}, latest:null, dupSlots:new Set()});
+    const L = lots.get(r.lot);
+    L.wafers[r.slot] = r.pct; L.parts[r.slot] = r.part;
+    if(dups.get(r.key).length > 1) L.dupSlots.add(r.slot);
+    if(!L.latest || r.end > L.latest.end) L.latest = r;
+    if(r.slot > ms) ms = r.slot;
+  }
+  maxSlot = ms;
+  rows = [...lots.values()].map(L => ({
+    lot:L.lot, end:L.latest.end, computer:L.latest.computer, part:L.latest.part, wafers:L.wafers, parts:L.parts, dupSlots:L.dupSlots
+  }));
+
+  dupInfo = [];
+  for(const [wid, arr] of dups){
+    if(arr.length < 2) continue;
+    arr.sort((a,b)=>b.end-a.end);
+    dupInfo.push({wid, list:arr});
+  }
+  dupInfo.sort((a,b)=>a.wid.localeCompare(b.wid));
+
+  const nWafer = best.size;
+  $("prog").hidden = true;
+  $("stat").innerHTML = `<b>${files.length}</b> 個檔 → <b>${rows.length}</b> lots、<b>${nWafer}</b> 片 wafer`
+    + (dupInfo.length ? `,<b>${dupInfo.length}</b> 片重複(已取較晚)` : "")
+    + `(${((performance.now()-t0)/1000).toFixed(1)}s)`;
+
+  $("warns").innerHTML = bad.length
+    ? `<div class="warn">⚠ ${bad.length} 個檔案無法解析,已略過。<details><summary>查看</summary>${
+        bad.slice(0,200).map(b=>`<div>${esc(b.path)} — ${esc(b.msg)}</div>`).join("")}</details></div>` : "";
+
+  sortKey = "lot"; sortDir = 1;
+  render();
+  $("btnExport").disabled = rows.length === 0;
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- render ---------- */
+function sortedRows(){
+  const k = sortKey, d = sortDir;
+  return [...rows].sort((a,b)=>{
+    let x, y;
+    if(k==="lot"){ x=a.lot; y=b.lot; return d * x.localeCompare(y, undefined, {numeric:true}); }
+    if(k==="end"){ x=a.end; y=b.end; return d * (x-y); }
+    if(k==="computer"){ return d * a.computer.localeCompare(b.computer); }
+    if(k==="part"){ return d * a.part.localeCompare(b.part); }
+    const s = +k;                           // wafer slot
+    x = a.wafers[s]; y = b.wafers[s];
+    if(x===undefined && y===undefined) return 0;
+    if(x===undefined) return 1; if(y===undefined) return -1;   // 空白永遠排後
+    return d * (x-y);
+  });
+}
+
+function render(){
+  $("resCard").hidden = rows.length === 0;
+  const heads = [["lot","Lot No."],["end","Test End Date"],["computer","Computer Name"],["part","Part no."]];
+  for(let s=1;s<=maxSlot;s++) heads.push([String(s), pad(s)]);
+  let h = "<thead><tr>" + heads.map(([k,t]) =>
+    `<th data-k="${k}">${t}${sortKey===k ? (sortDir>0?" ▲":" ▼") : ""}</th>`).join("") + "</tr></thead><tbody>";
+  for(const r of sortedRows()){
+    h += `<tr><td>${esc(r.lot)}</td><td>${fmtDate(r.end)}</td><td>${esc(r.computer)}</td><td>${esc(r.part)}</td>`;
+    for(let s=1;s<=maxSlot;s++){
+      const v = r.wafers[s];
+      if(v===undefined){ h += `<td class="empty"></td>`; continue; }
+      const cls = [grade(v, r.parts[s]), r.dupSlots.has(s) ? "dup" : ""].filter(Boolean).join(" ");
+      h += `<td${cls?` class="${cls}"`:""}>${v.toFixed(2)}</td>`;
+    }
+    h += "</tr>";
+  }
+  $("tbl").innerHTML = h + "</tbody>";
+
+  $("dupBox").hidden = dupInfo.length === 0;
+  $("dupSum").textContent = `重複測試明細(${dupInfo.length} 片,✔ = 採用)`;
+  let d = "<thead><tr><th>Lot-Slot</th><th></th><th>Test End Date</th><th>Pass%</th><th>Computer</th><th>Wafer ID(檔內)</th><th>檔案</th></tr></thead><tbody>";
+  for(const {wid,list} of dupInfo) list.forEach((r,i)=>{
+    d += `<tr><td>${i===0?esc(wid):""}</td><td>${i===0?"✔":""}</td><td>${fmtDate(r.end)}</td><td>${r.pct.toFixed(2)}</td><td>${esc(r.computer)}</td><td>${esc(r.waferId)}</td><td>${esc(r.path)}</td></tr>`;
+  });
+  $("dupTbl").innerHTML = d + "</tbody>";
+}
+
+$("tbl").addEventListener("click", e=>{
+  const th = e.target.closest("th"); if(!th) return;
+  const k = th.dataset.k;
+  if(sortKey===k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+  render();
+});
+
+/* ---------- import ---------- */
+$("btnPick").onclick = () => { $("fileInput").value = ""; $("fileInput").click(); };
+$("fileInput").onchange = e => processFiles(e.target.files);
+
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("on"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove("on"); }));
+drop.addEventListener("drop", async e=>{
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = [];
+  async function walk(entry, path){
+    if(entry.isFile){
+      const f = await new Promise((res,rej)=>entry.file(res,rej));
+      Object.defineProperty(f, "webkitRelativePath", {value: path + f.name});
+      out.push(f);
+    } else if(entry.isDirectory){
+      const rd = entry.createReader();
+      let batch;
+      do{
+        batch = await new Promise((res,rej)=>rd.readEntries(res,rej));
+        for(const c of batch) await walk(c, path + entry.name + "/");
+      }while(batch.length);
+    }
+  }
+  $("stat").textContent = "掃描目錄…";
+  for(const en of items) await walk(en, "");
+  processFiles(out);
+});
+
+/* ---------- Excel (.xlsx) writer, no external library ---------- */
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c = CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+
+function zipStore(entries){            // [{name, data:Uint8Array}]
+  const enc = new TextEncoder(), parts = [], cd = [];
+  let off = 0;
+  const u16 = n => [n&255,(n>>8)&255], u32 = n => [n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  for(const e of entries){
+    const nm = enc.encode(e.name), crc = crc32(e.data), sz = e.data.length;
+    const lh = new Uint8Array([0x50,0x4b,3,4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21),
+      ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0)]);
+    parts.push(lh, nm, e.data);
+    cd.push(new Uint8Array([0x50,0x4b,1,2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21),
+      ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += lh.length + nm.length + sz;
+  }
+  let cdSize = 0; for(const c of cd) cdSize += c.length;
+  const end = new Uint8Array([0x50,0x4b,5,6, 0,0,0,0, ...u16(entries.length), ...u16(entries.length), ...u32(cdSize), ...u32(off), 0,0]);
+  return new Blob([...parts, ...cd, end], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+function colName(i){ let s=""; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+const xe = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function buildXlsx(data){
+  const enc = new TextEncoder();
+  const head = ["Lot No.","Test End Date","Computer Name","Part no."];
+  for(let s=1;s<=maxSlot;s++) head.push(pad(s));
+  const str = (ref, v, st) => `<c r="${ref}" t="inlineStr"${st?` s="${st}"`:""}><is><t>${xe(v)}</t></is></c>`;
+  let sd = `<row r="1">` + head.map((h,i)=>str(colName(i)+"1", h, 1)).join("") + `</row>`;
+  data.forEach((r,ri)=>{
+    const n = ri+2;
+    let c = str("A"+n, r.lot) + str("B"+n, fmtDate(r.end)) + str("C"+n, r.computer) + str("D"+n, r.part);
+    for(let s=1;s<=maxSlot;s++){
+      const v = r.wafers[s];
+      if(v!==undefined) c += `<c r="${colName(s+3)}${n}" s="${({"":2,orange:3,pink:4})[grade(v, r.parts[s])]}"><v>${v}</v></c>`;   // 缺片 → 不寫 cell = 空白
+    }
+    sd += `<row r="${n}">${c}</row>`;
+  });
+  const lastCol = colName(head.length-1);
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCol}${data.length+1}"/>
+<sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="1" topLeftCell="E2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
+<cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${head.length}" width="8" customWidth="1"/></cols>
+<sheetData>${sd}</sheetData></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE3C2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC9D4"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/><xf numFmtId="2" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/></cellXfs></styleSheet>`;
+  const files = {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Yield" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml": styles,
+    "xl/worksheets/sheet1.xml": sheet,
+  };
+  return zipStore(Object.entries(files).map(([name,s]) => ({name, data:enc.encode(s)})));
+}
+
+$("btnExport").onclick = () => {
+  const blob = buildXlsx(sortedRows());
+  const d = new Date();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `WaferYield_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+};
+
+})();
+</script>
+<script>
+(function(){
+
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SLOTS = 25;
+
+/* ---------- minimal xlsx reader (no library) ---------- */
+async function readZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = u8.length - 22;
+  while(e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if(e < 0) throw new Error("不是有效的 xlsx(zip)檔");
+  const n = dv.getUint16(e+10, true); let p = dv.getUint32(e+16, true);
+  const dec = new TextDecoder(), out = {};
+  for(let i=0;i<n;i++){
+    const method = dv.getUint16(p+10,true), csz = dv.getUint32(p+20,true);
+    const nl = dv.getUint16(p+28,true), xl = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true), lo = dv.getUint32(p+42,true);
+    const name = dec.decode(u8.subarray(p+46, p+46+nl));
+    p += 46 + nl + xl + cl;
+    if(!/^xl\/(worksheets\/sheet\d+\.xml|sharedStrings\.xml)$/.test(name)) continue;
+    const ds = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true);
+    let data = u8.subarray(ds, ds+csz);
+    if(method === 8){
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else if(method !== 0) throw new Error("不支援的壓縮方式 "+method);
+    out[name] = dec.decode(data);
+  }
+  return out;
+}
+const colIdx = ref => { let n=0; for(const ch of ref.replace(/\d+/g,"")) n = n*26 + ch.charCodeAt(0)-64; return n-1; };
+
+async function parseXlsx(buf){
+  const z = await readZip(buf);
+  const sheetName = Object.keys(z).filter(k=>k.includes("worksheets/")).sort()[0];
+  if(!sheetName) throw new Error("找不到工作表");
+  const dp = new DOMParser();
+  let sst = [];
+  if(z["xl/sharedStrings.xml"]){
+    const d = dp.parseFromString(z["xl/sharedStrings.xml"], "application/xml");
+    sst = [...d.getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t=>t.textContent).join(""));
+  }
+  const doc = dp.parseFromString(z[sheetName], "application/xml");
+  const rows = [];
+  for(const r of doc.getElementsByTagName("row")){
+    const arr = [];
+    for(const c of r.getElementsByTagName("c")){
+      const t = c.getAttribute("t"); let v = null;
+      if(t === "inlineStr") v = [...c.getElementsByTagName("t")].map(x=>x.textContent).join("");
+      else { const ve = c.getElementsByTagName("v")[0]; if(ve){ v = ve.textContent; if(t==="s") v = sst[+v]; else if(t!=="str") v = parseFloat(v); } }
+      arr[colIdx(c.getAttribute("r"))] = v;
+    }
+    rows.push(arr);
+  }
+  return rows;
+}
+
+/* ---------- data ---------- */
+const lots = new Map();     // key part|lot → {lot, part, end, wafers:{slot:yield}}
+let ignoredSlots = 0;
+
+function ingest(rows, fname){
+  const h = (rows[0]||[]).map(x => x==null ? "" : String(x).trim());
+  const iLot = h.findIndex(x=>/^lot/i.test(x)), iEnd = h.findIndex(x=>/test end/i.test(x)), iPart = h.findIndex(x=>/^part/i.test(x));
+  if(iLot<0 || iPart<0) throw new Error(fname+":找不到 Lot No. / Part no. 欄位(請用 Wafer Yield Summary 匯出的檔案)");
+  const slotCols = [];
+  h.forEach((x,i)=>{ if(/^\d+$/.test(x)) slotCols.push([i, parseInt(x,10)]); });
+  let cnt = 0;
+  for(const r of rows.slice(1)){
+    if(!r || r[iLot]==null || r[iPart]==null || r[iPart]==="") continue;
+    const rec = {lot:String(r[iLot]), part:String(r[iPart]), end: iEnd>=0 && r[iEnd]!=null ? String(r[iEnd]) : "", wafers:{}};
+    for(const [i,s] of slotCols){
+      const v = r[i];
+      if(typeof v !== "number" || isNaN(v)) continue;
+      if(s<1 || s>SLOTS){ ignoredSlots++; continue; }
+      rec.wafers[s] = v;
+    }
+    const key = rec.part+"|"+rec.lot, cur = lots.get(key);
+    if(!cur || rec.end > cur.end) lots.set(key, rec);     // 不同檔案內重複的 lot → 取較晚測試者
+    cnt++;
+  }
+  return cnt;
+}
+
+function afterLoad(msgs, ok, srcText){
+  $("msgs").innerHTML = msgs.map(m=>`<div class="msg">⚠ ${esc(m)}</div>`).join("");
+  if(!lots.size){ $("stat2").textContent = "沒有讀到資料"; $("chartCard").hidden = true; return; }
+  const parts = [...new Set([...lots.values()].map(l=>l.part))].sort();
+  const counts = {}; for(const l of lots.values()) counts[l.part] = (counts[l.part]||0)+1;
+  const prev = $("part").value;
+  $("part").innerHTML = parts.map(p=>`<option value="${esc(p)}">${esc(p)}(${counts[p]} lots)</option>`).join("");
+  if(parts.includes(prev)) $("part").value = prev;
+  $("part").disabled = false;
+  $("stat2").innerHTML = `${srcText} <b>${lots.size}</b> 個 lot、<b>${parts.length}</b> 種 Part no.` +
+    (ignoredSlots ? `(片號 &gt; ${SLOTS} 的 ${ignoredSlots} 筆資料已忽略)` : "");
+  update();
+}
+async function loadFiles(files){
+  const msgs = [];
+  lots.clear(); ignoredSlots = 0;
+  let ok = 0;
+  for(const f of files){
+    if(!/\.xlsx$/i.test(f.name)) continue;
+    try{ ingest(await parseXlsx(await f.arrayBuffer()), f.name); ok++; }
+    catch(e){ msgs.push(`${f.name}:${e.message}`); }
+  }
+  afterLoad(msgs, ok, `已讀 <b>${ok}</b> 個檔、`);
+}
+function loadFromSummary(){
+  const src = window.getSummaryRows ? window.getSummaryRows() : [];
+  if(!src.length){ $("stat2").textContent = "第1頁尚無資料,請先在第1頁選擇目錄"; return; }
+  lots.clear(); ignoredSlots = 0;
+  const p2 = n => String(n).padStart(2,"0");
+  for(const r of src){
+    const d = r.end;
+    const rec = {lot:r.lot, part:r.part || "(none)", wafers:{},
+      end:`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`};
+    for(const [k,v] of Object.entries(r.wafers)){ const s=+k; if(s>=1 && s<=SLOTS) rec.wafers[s]=v; else ignoredSlots++; }
+    lots.set(rec.part+"|"+rec.lot, rec);
+  }
+  afterLoad([], 0, "已載入第1頁結果:");
+}
+
+/* ---------- analysis ---------- */
+function analyze(part, assume, minW){
+  const L = [...lots.values()].filter(l => l.part === part && Object.keys(l.wafers).length >= minW);
+  const N = L.length;
+  const res = [];
+  for(let s=1; s<=SLOTS; s++){
+    let nMeas = 0, sumMeas = 0;
+    for(const l of L){ const v = l.wafers[s]; if(v!==undefined){ nMeas++; sumMeas += v; } }
+    const nBlank = N - nMeas;
+    const lossMeas = N ? (100*nMeas - sumMeas) / N : 0;           // 實測部分貢獻的平均損失(percentage points)
+    const lossBlank = N ? nBlank * (100-assume) / N : 0;
+    res.push({slot:s, N, nMeas, nBlank, avgMeas: nMeas ? sumMeas/nMeas : null,
+      avgAll: N ? (sumMeas + nBlank*assume)/N : null, lossMeas, lossBlank, loss: lossMeas+lossBlank});
+  }
+  res.sort((a,b)=> b.loss - a.loss || a.slot - b.slot);
+  const tot = res.reduce((a,r)=>a+r.loss,0); let c = 0;
+  for(const r of res){ c += r.loss; r.cum = tot ? c/tot*100 : 0; }
+  return {N, res, tot};
+}
+
+/* ---------- chart (SVG) ---------- */
+function drawChart(A){
+  const W=1100, H=420, m={l:56,r:56,t:16,b:44};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b, n=A.res.length, bw=iw/n;
+  const maxL = Math.max(...A.res.map(r=>r.loss), 1);
+  const yMax = Math.ceil(maxL/5)*5 || 5;
+  const yL = v => m.t + ih - v/yMax*ih, yR = v => m.t + ih - v/100*ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto chart">`;
+  const step = yMax<=10 ? 1 : yMax<=30 ? 5 : 10;
+  for(let v=0; v<=yMax; v+=step){
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${yL(v)}" y2="${yL(v)}" stroke="var(--grid)"/>`;
+    s += `<text class="mute" x="${m.l-8}" y="${yL(v)+4}" text-anchor="end">${v}%</text>`;
+  }
+  for(let v=0; v<=100; v+=20) s += `<text class="mute" x="${W-m.r+8}" y="${yR(v)+4}">${v}%</text>`;
+  s += `<line x1="${m.l}" x2="${W-m.r}" y1="${yR(80)}" y2="${yR(80)}" stroke="var(--line80)" stroke-dasharray="4 4"/>`;
+  s += `<text class="mute" x="${W-m.r-4}" y="${yR(80)-4}" text-anchor="end">80%</text>`;
+  s += `<text class="mute" transform="translate(14 ${m.t+ih/2}) rotate(-90)" text-anchor="middle">平均良率損失 (%)</text>`;
+  s += `<text class="mute" transform="translate(${W-10} ${m.t+ih/2}) rotate(90)" text-anchor="middle">累計佔比 (%)</text>`;
+  A.res.forEach((r,i)=>{
+    const x = m.l + i*bw + bw*0.15, w = bw*0.7;
+    const hM = r.lossMeas/yMax*ih, hB = r.lossBlank/yMax*ih;
+    s += `<g data-i="${i}">`
+       + `<rect x="${x}" y="${m.t}" width="${w}" height="${ih}" fill="transparent"/>`
+       + `<rect x="${x}" y="${m.t+ih-hM}" width="${w}" height="${hM}" fill="var(--meas)" rx="2"/>`
+       + (hB>0 ? `<rect x="${x}" y="${m.t+ih-hM-hB}" width="${w}" height="${hB}" fill="var(--blank)" rx="2"/>` : "")
+       + `<text x="${x+w/2}" y="${m.t+ih-hM-hB-5}" text-anchor="middle" style="font-size:11px">${r.loss.toFixed(1)}</text>`
+       + `<text class="mute" x="${x+w/2}" y="${H-m.b+18}" text-anchor="middle">${String(r.slot).padStart(2,"0")}</text></g>`;
+  });
+  const pts = A.res.map((r,i)=>[m.l+i*bw+bw/2, yR(r.cum)]);
+  s += `<polyline fill="none" stroke="var(--cum)" stroke-width="2.5" points="${pts.map(p=>p.join(",")).join(" ")}"/>`;
+  pts.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--cum)"/>`);
+  s += `<text class="mute" x="${m.l+iw/2}" y="${H-6}" text-anchor="middle">Wafer ID(片號)</text></svg>`;
+  $("chart").innerHTML = s;
+  $("chart").querySelectorAll("g[data-i]").forEach(g=>{
+    const r = A.res[+g.dataset.i];
+    g.addEventListener("mousemove", e=>{
+      const t = $("tip"); t.style.display = "block";
+      t.style.left = Math.min(e.clientX+14, innerWidth-260)+"px"; t.style.top = (e.clientY+14)+"px";
+      t.innerHTML = `<b>Wafer ${String(r.slot).padStart(2,"0")}</b><br>平均良率損失 ${r.loss.toFixed(2)}%(累計 ${r.cum.toFixed(1)}%)<br>`
+        + `含假設值平均良率 ${r.avgAll.toFixed(2)}%<br>實測 ${r.nMeas} 片(平均 ${r.avgMeas==null?"-":r.avgMeas.toFixed(2)+"%"})、空白 ${r.nBlank} 片`;
+    });
+    g.addEventListener("mouseleave", ()=> $("tip").style.display = "none");
+  });
+}
+
+function drawTable(A){
+  let h = "<thead><tr><th>Wafer ID</th><th>實測片數</th><th>空白片數</th><th>實測平均良率 %</th><th>含假設值平均良率 %</th><th>良率損失 %</th><th>累計佔比 %</th></tr></thead><tbody>";
+  for(const r of A.res)
+    h += `<tr><td>${String(r.slot).padStart(2,"0")}</td><td>${r.nMeas}</td><td>${r.nBlank}</td><td>${r.avgMeas==null?"":r.avgMeas.toFixed(2)}</td><td>${r.avgAll.toFixed(2)}</td><td>${r.loss.toFixed(2)}</td><td>${r.cum.toFixed(1)}</td></tr>`;
+  $("tbl2").innerHTML = h + "</tbody>";
+}
+
+function heatColor(t){            // t:0..1 → 紅(低) → 米白 → 藍(高)
+  const lo=[209,73,91], mid=[247,241,213], hi=[43,108,222];
+  const [a,b,u] = t<0.5 ? [lo,mid,t*2] : [mid,hi,(t-0.5)*2];
+  const c = a.map((x,i)=>Math.round(x+(b[i]-x)*u));
+  const L = (0.299*c[0]+0.587*c[1]+0.114*c[2])/255;
+  return {bg:`rgb(${c})`, fg: L>0.58 ? "#1d2330" : "#fff"};
+}
+let lastA = null;
+function drawBoat(A){
+  lastA = A;
+  const bySlot = {}; A.res.forEach(r => bySlot[r.slot] = r);
+  const vals = A.res.map(r=>r.avgAll), mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx-mn) || 1;
+  const order = $("heatOrder").value === "asc" ? [...Array(SLOTS)].map((_,i)=>i+1) : [...Array(SLOTS)].map((_,i)=>SLOTS-i);
+  $("cass").innerHTML = order.map(s=>{
+    const r = bySlot[s], c = heatColor((r.avgAll-mn)/rng);
+    return `<div class="slot" style="background:${c.bg};color:${c.fg}" title="Wafer ${String(s).padStart(2,"0")}:含假設值平均 ${r.avgAll.toFixed(2)}%,實測 ${r.nMeas} 片 / 空白 ${r.nBlank} 片">`
+      + `<b>${String(s).padStart(2,"0")}</b><span>${r.avgAll.toFixed(2)}%</span><em>空白 ${r.nBlank}</em></div>`;
+  }).join("");
+  $("scLo").textContent = mn.toFixed(2)+"%"; $("scHi").textContent = mx.toFixed(2)+"%";
+}
+
+function update(){
+  const part = $("part").value; if(!part) return;
+  const assume = +$("blank").value; $("blankV").textContent = assume + "%";
+  const minW = Math.max(1, Math.min(SLOTS, parseInt($("minW").value,10) || 1));
+  const A = analyze(part, assume, minW);
+  $("chartCard").hidden = false;
+  $("chartTitle").textContent = `Part no. ${part} — ${A.N} lots,空白 wafer 以 ${assume}% 計`;
+  if(!A.N){ $("chart").innerHTML = '<div class="msg">此條件下沒有 lot</div>'; $("tbl2").innerHTML = ""; return; }
+  drawChart(A); drawTable(A); drawBoat(A);
+}
+
+/* ---------- wiring ---------- */
+$("btnPick2").onclick = () => { $("fileInput2").value = ""; $("fileInput2").click(); };
+$("btnFromP1").onclick = loadFromSummary;
+$("fileInput2").onchange = e => loadFiles(e.target.files);
+$("heatOrder").onchange = () => lastA && drawBoat(lastA);
+$("part").onchange = update; $("blank").oninput = update; $("minW").oninput = update;
+const drop = $("drop2");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("on"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove("on"); }));
+drop.addEventListener("drop", e => loadFiles(e.dataTransfer.files));
+
+})();
+</script>
+<script>
+document.getElementById("tabs").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-t]"); if(!b) return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
+  document.querySelectorAll(".page").forEach(p=>p.hidden = p.id !== b.dataset.t);
+});
+</script>
+</body>
+</html>
