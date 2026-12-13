@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAT 允收 vs CP 測試檢查</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#e0e4ea;--acc:#1f5fbf;--bad:#c62828;--badbg:#fdecec;--ok:#1b7a43;--okbg:#e7f5ec;--warn:#9a6700;--warnbg:#fff4d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#99a2b0;--line:#323946;--acc:#6ea4f5;--bad:#ff8a80;--badbg:#3a1e1e;--ok:#6fd49a;--okbg:#17301f;--warn:#f0c15a;--warnbg:#38300f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 24px}
+h2{font-size:17px;margin:28px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.drop{background:var(--card);border:2px dashed var(--line);border-radius:10px;padding:18px;cursor:pointer;transition:border-color .15s}
+.drop:hover,.drop.over{border-color:var(--acc)}
+.drop b{display:block;font-size:16px}
+.drop span{color:var(--mute);font-size:13px}
+.drop .fn{display:block;margin-top:8px;color:var(--ok);font-size:13px;word-break:break-all}
+.drop input{display:none}
+.rules{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center}
+.rule input{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:5px;padding:2px 6px}
+.rule input[type=number]{width:62px}
+.rule input[type=text]{width:70px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.x{padding:0 6px;border:0;color:var(--mute)}
+.verdict{border-radius:10px;padding:16px 18px;font-size:18px;font-weight:600;margin-top:8px}
+.verdict.bad{background:var(--badbg);color:var(--bad)}
+.verdict.ok{background:var(--okbg);color:var(--ok)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-width:130px}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--mute);font-size:13px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500;background:var(--bg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.bad{color:var(--bad);font-weight:600}
+.msg{padding:12px 14px;border-radius:8px;background:var(--warnbg);color:var(--warn);margin:10px 0}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--mute)}
+.bar{display:flex;gap:10px;align-items:center;margin:10px 0}
+select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>WAT 允收 vs CP 測試檢查</h1>
+<p class="sub">找出 WAT 未達允收標準（應 hold）卻已有 CP 測試紀錄的 wafer。檔案只在本機瀏覽器內處理，不會上傳。</p>
+
+<div class="grid">
+  <label class="drop" id="dropW"><b>1. WAT 檔</b><span>WAT_CP_Summary_*.xlsx（欄位 #1–#25 為各片 WAT yield）</span><span class="fn" id="fnW"></span><input type="file" id="fW" accept=".xlsx"></label>
+  <label class="drop" id="dropC"><b>2. CP 檔（可多選）</b><span>WaferYield_*.xlsx，15U、13U 等各 Part 檔可一起選</span><span class="fn" id="fnC"></span><input type="file" id="fC" accept=".xlsx" multiple></label>
+</div>
+
+<h2>WAT 允收標準</h2>
+<div class="rules" id="rules"></div>
+<div class="msg" id="err" hidden></div>
+
+<div id="out"></div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const state={wat:null,cps:[],rules:[{part:'13U',pct:40},{part:'15U',pct:60}],def:80,filter:'ALL',res:null};
+
+/* ---------- 內建 xlsx 讀取（不需網路、不需外部套件） ---------- */
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  let e=u8.length-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('不是有效的 xlsx 檔');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  const ents={},dec=new TextDecoder();
+  for(let i=0;i<n;i++){
+    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
+    ents[dec.decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,u8.length>0),off:dv.getUint32(p+42,true)};
+    p+=46+nl+el+cl;
+  }
+  return{
+    has:k=>k in ents,
+    async text(k){
+      const x=ents[k];if(!x)return null;
+      const s=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true);
+      const raw=u8.subarray(s,s+x.cs);
+      if(x.m===0)return dec.decode(raw);
+      const st=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(st).text();
+    }};
+}
+const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+const tags=(n,t)=>Array.from(n.getElementsByTagNameNS('*',t));
+function colIdx(ref){let c=0;for(const ch of ref.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1}
+
+async function readSheets(file){
+  const z=await unzip(await file.arrayBuffer());
+  let sst=[];
+  const ss=await z.text('xl/sharedStrings.xml');
+  if(ss)sst=tags(xml(ss),'si').map(si=>tags(si,'t').map(t=>t.textContent).join(''));
+  const wb=xml(await z.text('xl/workbook.xml'));
+  const rels={};
+  tags(xml(await z.text('xl/_rels/workbook.xml.rels')),'Relationship').forEach(r=>{
+    const t=r.getAttribute('Target');rels[r.getAttribute('Id')]=t.startsWith('/')?t.slice(1):'xl/'+t});
+  const out=[];
+  for(const sh of tags(wb,'sheet')){
+    const rid=sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id');
+    const path=rels[rid];const sx=path&&await z.text(path);if(!sx)continue;
+    const rows=[];
+    for(const r of tags(xml(sx),'row')){
+      const arr=[];
+      for(const c of tags(r,'c')){
+        const t=c.getAttribute('t'),vN=tags(c,'v')[0];let v=null;
+        if(t==='inlineStr')v=tags(c,'t').map(x=>x.textContent).join('');
+        else if(vN){const s=vN.textContent;
+          if(t==='s')v=sst[+s];else if(t==='str')v=s;else if(t==='b')v=s==='1';else if(t==='e')v=null;
+          else v=s===''?null:parseFloat(s);}
+        arr[colIdx(c.getAttribute('r'))]=v;
+      }
+      rows.push(arr);
+    }
+    out.push({name:sh.getAttribute('name'),rows});
+  }
+  return out;
+}
+
+const num=v=>{if(v==null||String(v).trim()==='')return null;const x=typeof v==='number'?v:parseFloat(v);return isNaN(x)?null:x};
+function fmtDate(v){
+  if(typeof v==='number'&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,19).replace('T',' ')}
+  return v==null?'':String(v);
+}
+/* 把 sheet 轉成 {lot -> {part,date,comp,vals[1..25]}} */
+function toTable(sheets,name){
+  for(const sh of sheets){
+    for(let h=0;h<Math.min(10,sh.rows.length);h++){
+      const hd=(sh.rows[h]||[]).map(x=>String(x??'').trim());
+      const lotC=hd.findIndex(x=>/^lot\s*no\.?$/i.test(x));
+      if(lotC<0)continue;
+      const partC=hd.findIndex(x=>/^part\s*no\.?$/i.test(x));
+      const dateC=hd.findIndex(x=>/^test\s*(end\s*)?date$/i.test(x));
+      const compC=hd.findIndex(x=>/^(computer\s*name|station)$/i.test(x));
+      const slots={};
+      hd.forEach((x,i)=>{const m=x.match(/^#?(\d{1,2})$/);if(m&&+m[1]>=1&&+m[1]<=25)slots[+m[1]]=i});
+      if(Object.keys(slots).length<20)continue;
+      const map=new Map();
+      for(const r of sh.rows.slice(h+1)){
+        const lot=String(r[lotC]??'').trim();if(!lot)continue;
+        const vals=[];for(let s=1;s<=25;s++)vals[s]=num(r[slots[s]]);
+        map.set(lot,{part:partC>=0?String(r[partC]??'').trim():'',date:dateC>=0?fmtDate(r[dateC]):'',comp:compC>=0?String(r[compC]??''):'',vals});
+      }
+      return map;
+    }
+  }
+  throw new Error(name+'：找不到含 Lot 編號與 #1–#25（或 01–25）欄位的表格');
+}
+
+/* ---------- 檢查邏輯 ---------- */
+const thr=part=>{const r=state.rules.find(r=>r.part.trim().toUpperCase()===part.toUpperCase());return r?r.pct:state.def};
+function run(){
+  if(!state.wat||!state.cps.length)return;
+  const viol=[],miss=[],unmatched=[],parts={};
+  const P=p=>parts[p]??=({part:p,thr:thr(p),lots:0,tested:0,failWat:0,held:0,viol:0});
+  for(const cp of state.cps){
+    for(const [lot,c] of cp){
+      const w=state.wat.get(lot);
+      if(!w){unmatched.push({lot,part:c.part});continue}
+      const part=w.part||c.part||'?',t=thr(part),ps=P(part);
+      ps.lots++;
+      for(let s=1;s<=25;s++){
+        const cv=c.vals[s],wv=w.vals[s];
+        if(cv==null){ if(wv!=null&&wv<t)ps.held++; continue }
+        ps.tested++;
+        if(wv==null){miss.push({part,lot,s,cv});continue}
+        if(wv<t){ps.failWat++;ps.viol++;viol.push({part,lot,s,wv,t,cv,date:c.date,comp:c.comp})}
+      }
+    }
+  }
+  viol.sort((a,b)=>a.part.localeCompare(b.part)||a.lot.localeCompare(b.lot)||a.s-b.s);
+  state.res={viol,miss,unmatched,parts:Object.values(parts).sort((a,b)=>a.part.localeCompare(b.part))};
+  render();
+}
+
+function render(){
+  const R=state.res;if(!R)return;
+  const list=state.filter==='ALL'?R.viol:R.viol.filter(v=>v.part===state.filter);
+  const lots=new Set(list.map(v=>v.lot)).size;
+  const tested=R.parts.reduce((a,p)=>a+p.tested,0);
+  let h=R.viol.length
+    ?`<div class="verdict bad">發現 ${R.viol.length} 片 wafer 的 WAT 未達標卻已有 CP 紀錄（${new Set(R.viol.map(v=>v.lot)).size} 個 Lot）</div>`
+    :`<div class="verdict ok">未發現違規：所有 WAT 未達標的 wafer 皆沒有 CP 紀錄</div>`;
+  h+=`<div class="stats">
+    <div class="stat"><b>${tested}</b><span>有 CP 紀錄的 wafer</span></div>
+    <div class="stat"><b>${R.viol.length}</b><span>違規（應 hold 卻已 CP）</span></div>
+    <div class="stat"><b>${R.parts.reduce((a,p)=>a+p.held,0)}</b><span>WAT 未達標且已 hold</span></div>
+    <div class="stat"><b>${R.miss.length}</b><span>有 CP 但 WAT 空白</span></div>
+    <div class="stat"><b>${R.unmatched.length}</b><span>CP Lot 在 WAT 找不到</span></div></div>`;
+  h+=`<h2>各 Part 統計</h2><div class="wrap"><table><tr><th>Part</th><th class="n">允收標準</th><th class="n">Lot 數</th><th class="n">有 CP 的 wafer</th><th class="n">已 hold</th><th class="n">違規</th></tr>`+
+    R.parts.map(p=>`<tr><td>${esc(p.part)}</td><td class="n">${p.thr}%</td><td class="n">${p.lots}</td><td class="n">${p.tested}</td><td class="n">${p.held}</td><td class="n ${p.viol?'bad':''}">${p.viol}</td></tr>`).join('')+`</table></div>`;
+  h+=`<h2>違規明細</h2><div class="bar"><select id="flt"><option value="ALL">全部 Part</option>`+
+    R.parts.map(p=>`<option ${state.filter===p.part?'selected':''}>${esc(p.part)}</option>`).join('')+
+    `</select><button id="csv" ${list.length?'':'disabled'}>匯出 CSV</button><span class="sub" style="margin:0">${list.length} 片 / ${lots} 個 Lot</span></div>`;
+  h+=list.length?`<div class="wrap"><table><tr><th>Part</th><th>Lot</th><th class="n">Wafer</th><th class="n">WAT %</th><th class="n">允收 %</th><th class="n">CP %</th><th>CP 測試時間</th><th>CP 機台</th></tr>`+
+    list.map(v=>`<tr><td>${esc(v.part)}</td><td>${esc(v.lot)}</td><td class="n">#${v.s}</td><td class="n bad">${v.wv}</td><td class="n">${v.t}</td><td class="n">${v.cv}</td><td>${esc(v.date)}</td><td>${esc(v.comp)}</td></tr>`).join('')+`</table></div>`
+    :`<div class="wrap"><table><tr><td>沒有符合的資料</td></tr></table></div>`;
+  if(R.miss.length)h+=`<details><summary>WAT 空白但有 CP 紀錄的 wafer（${R.miss.length} 片，無法判定，建議確認）</summary><div class="wrap"><table><tr><th>Part</th><th>Lot</th><th class="n">Wafer</th><th class="n">CP %</th></tr>`+
+    R.miss.slice(0,300).map(m=>`<tr><td>${esc(m.part)}</td><td>${esc(m.lot)}</td><td class="n">#${m.s}</td><td class="n">${m.cv}</td></tr>`).join('')+`</table></div></details>`;
+  if(R.unmatched.length)h+=`<details><summary>CP 檔中有、但 WAT 檔找不到的 Lot（${R.unmatched.length} 個）</summary><p>${R.unmatched.map(u=>esc(u.lot)).join('、')}</p></details>`;
+  $('out').innerHTML=h;
+  $('flt').onchange=e=>{state.filter=e.target.value;render()};
+  $('csv').onclick=()=>{
+    const rows=[['Part','Lot','Wafer','WAT%','允收%','CP%','CP測試時間','CP機台'],...list.map(v=>[v.part,v.lot,v.s,v.wv,v.t,v.cv,v.date,v.comp])];
+    const t='\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='WAT_hold_violations.csv';a.click();
+  };
+}
+
+/* ---------- 允收標準設定 ---------- */
+function renderRules(){
+  const box=$('rules');box.innerHTML='';
+  state.rules.forEach((r,i)=>{
+    const d=document.createElement('div');d.className='rule';
+    d.innerHTML=`<input type="text" value="${esc(r.part)}" aria-label="Part"> &lt; <input type="number" min="0" max="100" value="${r.pct}" aria-label="允收標準"> % <button class="x" title="移除">×</button>`;
+    const [a,b]=d.querySelectorAll('input');
+    a.oninput=()=>{r.part=a.value;run()};b.oninput=()=>{r.pct=+b.value;run()};
+    d.querySelector('button').onclick=()=>{state.rules.splice(i,1);renderRules();run()};
+    box.appendChild(d);
+  });
+  const d=document.createElement('div');d.className='rule';
+  d.innerHTML=`其他 Part &lt; <input type="number" min="0" max="100" value="${state.def}"> %`;
+  d.querySelector('input').oninput=e=>{state.def=+e.target.value;run()};
+  box.appendChild(d);
+  const add=document.createElement('button');add.textContent='＋ 新增 Part';
+  add.onclick=()=>{state.rules.push({part:'',pct:80});renderRules()};
+  box.appendChild(add);
+}
+
+/* ---------- 檔案載入 ---------- */
+function showErr(m){const e=$('err');e.hidden=!m;e.textContent=m||''}
+async function load(kind,files){
+  showErr('');
+  try{
+    if(kind==='W'){
+      const f=files[0];if(!f)return;
+      state.wat=toTable(await readSheets(f),f.name);$('fnW').textContent=`${f.name}（${state.wat.size} 個 Lot）`;
+    }else{
+      state.cps=[];const names=[];
+      for(const f of files){const m=toTable(await readSheets(f),f.name);state.cps.push(m);names.push(`${f.name}（${m.size}）`)}
+      $('fnC').textContent=names.join('、');
+    }
+    run();
+  }catch(e){showErr('讀取失敗：'+e.message)}
+}
+for(const [k,drop,inp] of [['W','dropW','fW'],['C','dropC','fC']]){
+  $(inp).onchange=e=>load(k,[...e.target.files]);
+  const d=$(drop);
+  d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
+  d.ondragleave=()=>d.classList.remove('over');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('over');load(k,[...e.dataTransfer.files])};
+}
+renderRules();
+</script>
+</body>
+</html>
