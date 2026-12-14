@@ -56,5 +56,23 @@ const q=document.getElementById('search');
 q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();
 document.querySelectorAll('.card').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none');});
 </script>
+<script>
+/* 自動列出本專案資料夾內的檔案（GitHub API；失敗時保留上方靜態清單） */
+(async()=>{
+ const owner='taylorhuang52',repo='LLD_WAT_CP_Yield_Correction',g=document.getElementById('grid');if(!g)return;
+ try{
+  const r=await fetch('https://api.github.com/repos/'+owner+'/'+repo+'/contents/');if(!r.ok)return;
+  const list=(await r.json()).filter(f=>f.type==='file'&&!/^(index\.html|\.|_)/i.test(f.name));
+  const sz=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+  const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const by=(a,b)=>a.name.localeCompare(b.name,'en',{numeric:true});
+  const pages=list.filter(f=>/\.html?$/i.test(f.name)).sort(by),dl=list.filter(f=>/\.(xlsx?|csv|zip|pdf)$/i.test(f.name)).sort(by);
+  if(!pages.length&&!dl.length)return;
+  g.innerHTML=pages.map(f=>'<a class="card" href="'+encodeURIComponent(f.name)+'"><h2>'+esc(f.name)+'</h2><p>'+sz(f.size)+'</p></a>').join('\n')
+   +dl.map(f=>'<a class="card" href="'+encodeURIComponent(f.name)+'"><span class="badge">下載</span><h2>'+esc(f.name)+'</h2><p>'+sz(f.size)+'</p></a>').join('\n');
+  const q=document.getElementById('search');if(q&&q.value)q.dispatchEvent(new Event('input'));
+ }catch(e){}
+})();
+</script>
 </body>
 </html>
