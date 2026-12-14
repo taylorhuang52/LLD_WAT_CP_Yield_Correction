@@ -39,7 +39,7 @@ button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid var(--bd
 <div class="deck">
 
 <section class="s on">
-<div class="mu">CP 週報｜資料截至 2026/12/9</div>
+<div class="mu">CP 週報｜W49 分析資料截至 12/9；W50 完整週更新見第 8–11 頁（資料截至 12/12）</div>
 <h1>本週 Low Yield／High Failure Rate 變嚴重的原因</h1>
 <div class="card"><p><span class="ac">結論：</span>惡化幾乎全來自<b>環球晶 EPI、50A／550mV（Part 15U）</b>這批 lot 的 <b>IR0(8) 漏電失效</b>，且本週該料號占比由 19% 升至 67%，把整體良率拉低。其他機種、機台均正常。</p></div>
 <div class="grid">
@@ -155,6 +155,57 @@ button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid var(--bd
 <li><b>低成本驗證：</b>抽測 RK33747-20、RK33758-07、RK33879-19 與同 lot 良好 wafer（fail &lt;5%）做 C-V／SRP 或 EPI 量測，確認摻雜或厚度差異。</li>
 <li><b>排程與監控：</b>環球晶 15U 與艾德康料號交錯排程；每 lot 回報 IR0 的 wafer 級 fail rate 與外圈／中心比，連續 2 lot 超標即升級處理。</li>
 <li><b>資料補強：</b>確認 bin 23／24 與 DailyReport VZ0(7) 的對應；log 僅涵蓋 4 個 lot，擴大到其餘 20 多個高 fail lot 後再定案門檻。</li>
+</ul>
+</section>
+
+<section class="s">
+<h2>8. W50 完整週結果（12/7–12/12）：良率 92.1%，IR0 fail 4.84%</h2>
+<div class="grid">
+<div class="card"><div class="mu">W50 加權 CP yield</div><div class="big ac">92.1%</div><div class="note">W49 94.7%；11 月約 95.5–96.8%</div></div>
+<div class="card"><div class="mu">IR0(8) fail rate</div><div class="big ac">4.84%</div><div class="note">W49 2.74%；連 2 週惡化</div></div>
+<div class="card"><div class="mu">超標 lot（Check 表）</div><div class="big ac">61／82</div><div class="note">紅 38、橙 6、黃 17；紅燈皆為 550mV</div></div>
+</div>
+<div class="tw"><table><tr><th>週別</th><th>lot 數</th><th>環球晶 15U</th><th>CP yield</th><th>IR0(8) fail</th><th>排除環球晶 15U 後良率</th></tr><tr><td>11/2–11/8</td><td>104</td><td>16 (15%)</td><td>95.6%</td><td>1.72%</td><td>96.9%</td></tr><tr><td>11/9–11/15</td><td>78</td><td>9 (12%)</td><td>95.5%</td><td>1.66%</td><td>96.2%</td></tr><tr><td>11/16–11/22</td><td>52</td><td>2 (4%)</td><td>96.7%</td><td>1.33%</td><td>97.0%</td></tr><tr><td>11/23–11/29</td><td>73</td><td>5 (7%)</td><td>96.3%</td><td>1.49%</td><td>96.9%</td></tr><tr><td>11/30–12/6</td><td>64</td><td>12 (19%)</td><td>94.7%</td><td>2.74%</td><td>96.6%</td></tr><tr><td>12/7–12/12 (W50)</td><td>82</td><td>37 (45%)</td><td class="ac">92.1%</td><td class="ac">4.84%</td><td>97.2%</td></tr></table></div>
+<p class="note">12/7–12/9 的 3 天數據為 89.9%，全週回升到 92.1% 是因為後半週環球晶 lot 占比下降（12/12 完全沒有），不是問題改善。</p>
+</section>
+
+<section class="s">
+<h2>9. 逐日看：良率只跟「當天排了多少環球晶 15U」連動</h2>
+<div class="tw"><table><tr><th>日期</th><th>lot 數</th><th>環球晶 15U lot</th><th>CP yield</th><th>IR0(8) fail</th><th>環球晶 15U 的 IR0</th></tr><tr><td>12/07</td><td>7</td><td>0</td><td>97.4%</td><td>1.4%</td><td>–</td></tr><tr><td>12/08</td><td>21</td><td>19</td><td class="ac">86.7%</td><td class="ac">9.0%</td><td>10.1%</td></tr><tr><td>12/09</td><td>14</td><td>4</td><td>93.6%</td><td>3.8%</td><td>10.3%</td></tr><tr><td>12/10</td><td>19</td><td>8</td><td>91.8%</td><td>5.1%</td><td>11.3%</td></tr><tr><td>12/11</td><td>15</td><td>6</td><td>93.5%</td><td>4.0%</td><td>9.5%</td></tr><tr><td>12/12</td><td>6</td><td>0</td><td>97.0%</td><td>1.6%</td><td>–</td></tr></table></div>
+<ul>
+<li>12/8 一天排入 19 個環球晶 lot，當天良率 86.7%、IR0 9.0%，是本週最低點。12/7 與 12/12 沒有該料號，良率分別為 97.4%、97.0%，回到正常水準。</li>
+<li><b>環球晶 15U 每天的 IR0 都在 9.6–11.3%</b>，沒有任何改善跡象；12/10、12/11 的 WAT 良率反而更低（83.7%、77.7%）。</li>
+<li>36／37 個環球晶 lot 在 ATE-1003 測試，唯一在 ATE-2101 的 lot IR0 為 10.0%，與 1003 相同，機台仍非原因。</li>
+</ul>
+</section>
+
+<section class="s">
+<h2>10. 影響量化：環球晶 15U 貢獻本週 79% 的良率損失</h2>
+<div class="grid">
+<div class="card"><b>環球晶 15U：37 lot（占 lot 45%、投入量 41%）</b><div class="big ac">85.1%</div><div class="note">IR0 10.3%</div></div>
+<div class="card"><b>其他料號：45 lot</b><div class="big ok">97.2%</div><div class="note">IR0 1.5%，與 11 月持平</div></div>
+</div>
+<div class="card"><div class="mu" style="margin-bottom:6px">各項失效率（%，占 Total in）：紅＝環球晶 15U、藍＝其他料號</div><div class="row"><span>IR0(8)</span><div class="tr"><div class="b r" style="width:100%"></div></div><b>10.33</b></div><div class="row"><span class="mu">　其他料號</span><div class="tr"><div class="b" style="width:15%"></div></div><b>1.54</b></div><div class="row"><span>VZ0(7)</span><div class="tr"><div class="b r" style="width:20%"></div></div><b>2.07</b></div><div class="row"><span class="mu">　其他料號</span><div class="tr"><div class="b" style="width:5%"></div></div><b>0.47</b></div><div class="row"><span>DIR0(9)</span><div class="tr"><div class="b r" style="width:18%"></div></div><b>1.83</b></div><div class="row"><span class="mu">　其他料號</span><div class="tr"><div class="b" style="width:6%"></div></div><b>0.60</b></div><div class="row"><span>AEC-Q</span><div class="tr"><div class="b r" style="width:11%"></div></div><b>1.15</b></div><div class="row"><span class="mu">　其他料號</span><div class="tr"><div class="b" style="width:2%"></div></div><b>0.21</b></div><div class="row"><span>VF0(10)</span><div class="tr"><div class="b r" style="width:5%"></div></div><b>0.52</b></div><div class="row"><span class="mu">　其他料號</span><div class="tr"><div class="b" style="width:1%"></div></div><b>0.13</b></div></div>
+<ul>
+<li>損失近 8 成來自這一個料號。IR0 高出約 8.8 個百分點，是最大差距。</li>
+<li><b>新發現：</b>環球晶 15U 的 VZ0(7)、DIR0(9)、AEC-Q 也同步偏高（AEC-Q 1.15% 對 0.21%，約 5 倍），Yield 差值檢查的 14 筆超標中有 13 筆是 550mV。顯示不只漏電，BV 偏低與後段篩選損失也一起放大。</li>
+<li>其他料號仍在正常範圍；35A／570mV 有 19 筆黃橙燈（IR0 約 1.7–2.4%），整體 IR0 仍僅 1.5%，列入觀察即可。</li>
+</ul>
+</section>
+
+<section class="s">
+<h2>11. 驗證上週建議，並更新下一步</h2>
+<div class="grid">
+<div class="card"><b>預警命中</b><p>上週點名的 RK33666、RK33669、RK33671、RK33674 皆在 12/8 測試，IR0 為 15.0%、12.5%、11.3%、13.2%，都是紅燈。但它們已測完，「hold」已來不及。</p></div>
+<div class="card"><b>WAT &lt;80% 閘門抓不到多數問題</b><p>W50 中 WAT &lt;80% 的僅 8 lot（IR0 10.6%），WAT ≥80% 的 29 lot 為 10.3%，幾乎一樣高；37 個 lot 全數 IR0 &gt;3%。</p></div>
+</div>
+<div class="tw"><table><tr><th>環球晶 15U（W45–W50，81 lot）</th><th>lot 數</th><th>IR0 fail</th><th>CP yield</th></tr><tr><td>WAT <80%</td><td>16.0</td><td>9.7%</td><td>84.9%</td></tr><tr><td>WAT 80–90%</td><td>34.0</td><td>9.9%</td><td>85.2%</td></tr><tr><td>WAT ≥90%</td><td>31.0</td><td>4.7%</td><td>89.1%</td></tr></table></div>
+<ul>
+<li><b>修正建議：</b>WAT 良率只能部分預警（≥90% 的 lot IR0 為 4.7%，仍約為正常的 3 倍），不能單獨當閘門。改為對<b>整個環球晶 15U 料號</b>採「進 CP 前風險標記」：預期良率以約 85%／IR0 約 10% 排程與報價，並逐 wafer 判定。</li>
+<li><b>排程：</b>12/8 單日集中 19 個 lot 造成當日良率 86.7%，建議與艾德康或其他料號交錯，單日環球晶 15U 不超過約 1/3。</li>
+<li><b>8D 進度：</b>請供應商回覆 BVR（約 19.5–20.0V）與外圈偏高的對策；本週 37 個 lot 的 WAT／CP 對照可直接附上。</li>
+<li><b>資料補強：</b>CP log 目前僅 4 個 lot，請補上 W50 高 fail 的 RK33779、RK33875 與低 fail 的 wafer，擴大 Pareto／Heatmap，並確認 AEC-Q 與 VZ0 升高是否同一批 die。</li>
+<li><b>W51 追蹤：</b>WAT 清單中有 1 個環球晶 15U lot 尚無 CP 結果（標示 mapfail），請先確認狀態；新 lot 一出現即套用上述標記，並每日回報 IR0 與環球晶占比。</li>
 </ul>
 </section>
 
